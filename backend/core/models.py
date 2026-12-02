@@ -258,13 +258,14 @@ class AuditLog(models.Model):
         raise AppendOnlyError("Audit log rows cannot be deleted.")
 
     @classmethod
-    def record(cls, actor, action, target=None, allowed=True, request=None):
+    def record(cls, actor, action, target=None, allowed=True, request=None, target_type="", target_id=""):
+        """Pass a target object, or target_type and target_id when the object must not be loaded (hidden docs)."""
         user = actor if getattr(actor, "is_authenticated", False) else None
         return cls.objects.create(
             actor=user,
             action=action,
-            target_type=type(target).__name__ if target is not None else "",
-            target_id=str(target.pk) if target is not None else "",
+            target_type=type(target).__name__ if target is not None else target_type,
+            target_id=str(target.pk) if target is not None else str(target_id),
             allowed=allowed,
             ip=request.META.get("REMOTE_ADDR") if request is not None else None,
         )

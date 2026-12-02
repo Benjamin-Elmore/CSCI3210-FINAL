@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from core import policy
-from core.models import Clearance, ReadIn, Role, User
+from core.models import Clearance, DocStatus, DocType, Document, ReadIn, Revision, Role, User
 
 
 class ReadInSummarySerializer(serializers.ModelSerializer):
@@ -67,3 +67,65 @@ class RegisterSerializer(serializers.Serializer):
 class LoginSerializer(serializers.Serializer):
     username = serializers.CharField(max_length=150)
     password = serializers.CharField(max_length=128, trim_whitespace=False)
+
+
+class DocumentListSerializer(serializers.ModelSerializer):
+    project = serializers.CharField(source="project.code")
+    section = serializers.CharField(source="section.name")
+    section_id = serializers.IntegerField()
+    author = serializers.CharField(source="author.username")
+    classification_label = serializers.CharField(source="get_classification_display")
+    doc_type_label = serializers.CharField(source="get_doc_type_display")
+    status_label = serializers.CharField(source="get_status_display")
+
+    class Meta:
+        model = Document
+        fields = [
+            "id", "number", "title", "project", "section", "section_id", "classification", "classification_label",
+            "doc_type", "doc_type_label", "status", "status_label", "author", "updated_at",
+        ]
+
+
+class DocumentDetailSerializer(DocumentListSerializer):
+    project_name = serializers.CharField(source="project.name")
+    revision_count = serializers.SerializerMethodField()
+    can_edit = serializers.SerializerMethodField()
+    can_archive = serializers.SerializerMethodField()
+
+    class Meta(DocumentListSerializer.Meta):
+        fields = DocumentListSerializer.Meta.fields + [
+            "project_name", "body_md", "body_html", "created_at", "revision_count", "can_edit", "can_archive",
+        ]
+
+    # The UI uses these flags to show or hide buttons; the API re-checks the policy on every write.
+    def get_can_edit(self, doc):
+        return policy.can_edit(self.context["request"].user, doc)
+
+    def get_can_archive(self, doc):
+        return policy.can_archive(self.context["request"].user, doc)
+
+    def get_revision_count(self, doc):
+        return doc.revisions.count()
+
+
+class DocumentWriteSerializer(serializers.Serializer):
+    title = serializers.CharField(max_length=120)
+    section = serializers.IntegerField(min_value=1)
+    classification = serializers.ChoiceField(choices=Clearance.choices)
+    doc_type = serializers.ChoiceField(choices=DocType.choices)
+    status = serializers.ChoiceField(choices=DocStatus.choices)
+    body_md = serializers.CharField(max_length=50_000, trim_whitespace=False)
+    change_note = serializers.CharField(max_length=200, required=False)
+
+
+class RevisionSerializer(serializers.ModelSerializer):
+    author = serializers.CharField(source="author.username")
+
+    class Meta:
+        model = Revision
+        fields = ["number", "change_note", "author", "created_at"]
+
+
+class RevisionDetailSerializer(RevisionSerializer):
+    class Meta(RevisionSerializer.Meta):
+        fields = RevisionSerializer.Meta.fields + ["body_md", "body_html"]

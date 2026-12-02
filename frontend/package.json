@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "dompurify": "3.4.18",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-router": "7.18.4"

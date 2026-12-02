@@ -22,6 +22,82 @@ export interface Me {
   teams: string[];
 }
 
+export type DocType = 'SPEC' | 'ICD' | 'TR' | 'DR';
+export type DocStatus = 'draft' | 'review' | 'released';
+
+export const LEVELS: readonly { value: Level; label: string }[] = [
+  { value: 0, label: 'L0 Public' },
+  { value: 1, label: 'L1 Internal' },
+  { value: 2, label: 'L2 Restricted' },
+  { value: 3, label: 'L3 Compartmented' },
+];
+export const DOC_TYPES: readonly { value: DocType; label: string }[] = [
+  { value: 'SPEC', label: 'Spec' },
+  { value: 'ICD', label: 'ICD' },
+  { value: 'TR', label: 'Test Report' },
+  { value: 'DR', label: 'Design Review' },
+];
+export const STATUSES: readonly { value: DocStatus; label: string }[] = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'review', label: 'Review' },
+  { value: 'released', label: 'Released' },
+];
+
+export interface DocumentSummary {
+  id: number;
+  number: string;
+  title: string;
+  project: string;
+  section: string;
+  section_id: number;
+  classification: Level;
+  classification_label: string;
+  doc_type: DocType;
+  doc_type_label: string;
+  status: DocStatus;
+  status_label: string;
+  author: string;
+  updated_at: string;
+}
+
+export interface DocumentDetail extends DocumentSummary {
+  project_name: string;
+  body_md: string;
+  body_html: string;
+  created_at: string;
+  revision_count: number;
+  can_edit: boolean;
+  can_archive: boolean;
+}
+
+export interface DocumentInput {
+  title: string;
+  section: number;
+  classification: Level;
+  doc_type: DocType;
+  status: DocStatus;
+  body_md: string;
+  change_note?: string;
+}
+
+export interface RevisionSummary {
+  number: number;
+  change_note: string;
+  author: string;
+  created_at: string;
+}
+
+export interface RevisionDetail extends RevisionSummary {
+  body_md: string;
+  body_html: string;
+}
+
+export interface ProjectAccess {
+  code: string;
+  name: string;
+  sections: { id: number; name: string }[];
+}
+
 export type FieldErrors = Record<string, string[]>;
 
 export class ApiError extends Error {
@@ -96,4 +172,23 @@ export const api = {
   login: (username: string, password: string) => request<Me>('POST', 'auth/login/', { username, password }),
   register: (username: string, password: string) => request<Me>('POST', 'auth/register/', { username, password }),
   logout: () => request<null>('POST', 'auth/logout/', {}),
+  projects: () => request<ProjectAccess[]>('GET', 'projects/'),
+  documents: (filters: URLSearchParams) => {
+    const query = filters.toString();
+    return request<DocumentSummary[]>('GET', `documents/${query ? `?${query}` : ''}`);
+  },
+  document: (id: string) => request<DocumentDetail>('GET', `documents/${encodeURIComponent(id)}/`),
+  createDocument: (input: DocumentInput) => request<DocumentDetail>('POST', 'documents/', input),
+  updateDocument: (id: string, input: Partial<DocumentInput>) =>
+    request<DocumentDetail>('PATCH', `documents/${encodeURIComponent(id)}/`, input),
+  archiveDocument: (id: string) => request<null>('DELETE', `documents/${encodeURIComponent(id)}/`),
+  revisions: (id: string) => request<RevisionSummary[]>('GET', `documents/${encodeURIComponent(id)}/revisions/`),
+  revision: (id: string, n: string) =>
+    request<RevisionDetail>('GET', `documents/${encodeURIComponent(id)}/revisions/${encodeURIComponent(n)}/`),
+  restoreRevision: (id: string, n: number) =>
+    request<DocumentDetail>('POST', `documents/${encodeURIComponent(id)}/revisions/${n}/restore/`, {}),
 };
+
+export function formatDate(value: string): string {
+  return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
