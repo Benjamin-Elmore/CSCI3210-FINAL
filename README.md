@@ -56,3 +56,7 @@ The rule lives only in `backend/core/policy.py`; `Document.objects.visible_to(us
 - Markdown is rendered to HTML on save and cleaned with an allowlist (bleach): raw HTML, event handlers and `javascript:` links are dropped.
 - The audit log is append-only: the model refuses to update or delete rows.
 - Production: HTTPS redirect, HSTS, secure cookies. `npm run check` runs Django's `check --deploy` against production settings.
+
+## AI assistance
+
+Claude (Anthropic) helped scaffold code and tests; all code was reviewed and committed by me.
