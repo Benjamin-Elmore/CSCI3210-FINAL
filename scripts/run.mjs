@@ -104,6 +104,7 @@ const commands = {
     if (!existsSync(join(DIST, 'index.html'))) fail('Frontend build missing. Run: npm run build');
     const env = localEnv();
     manage(['migrate', '--noinput'], env);
+    manage(['seed', '--reset'], env);
     console.log('\nCompartment is running at http://127.0.0.1:8000  (Ctrl+C to stop)\n');
     manage(['runserver', '127.0.0.1:8000'], env);
   },
@@ -111,7 +112,10 @@ const commands = {
   dev() {
     requireVenv();
     const env = { ...process.env, ...localEnv() };
+    // dev keeps its data between runs; only a brand-new local database gets the demo world.
+    const freshDb = !existsSync(join(BACKEND, 'db.sqlite3')) && !process.env.DATABASE_URL;
     manage(['migrate', '--noinput'], env);
+    if (freshDb) manage(['seed'], env);
     const cli = process.env.npm_execpath;
     const vite = cli && cli.endsWith('.js')
       ? spawn(process.execPath, [cli, 'run', 'dev'], { cwd: FRONTEND, stdio: 'inherit' })
@@ -149,6 +153,9 @@ const commands = {
 
     console.log('Linting Python (ruff) ...');
     run(VENV_PY, ['-m', 'ruff', 'check', 'backend']);
+
+    console.log('Checking for model changes without a migration ...');
+    manage(['makemigrations', '--check', '--dry-run'], localEnv());
 
     commands.test();
 

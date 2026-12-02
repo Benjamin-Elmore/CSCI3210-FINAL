@@ -74,6 +74,7 @@ USE_I18N = False
 USE_TZ = True
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+AUTH_USER_MODEL = "core.User"
 
 # The built SPA (Vite output, committed) is served by Django from /static/.
 STATIC_URL = "/static/"
