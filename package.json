@@ -1,0 +1,17 @@
+{
+  "name": "compartment",
+  "private": true,
+  "description": "Engineering documentation with clearance levels and project read-ins (CSCI 3210 final project).",
+  "engines": {
+    "node": ">=24.19.0",
+    "python": ">=3.12"
+  },
+  "scripts": {
+    "setup": "node scripts/run.mjs setup",
+    "demo": "node scripts/run.mjs demo",
+    "dev": "node scripts/run.mjs dev",
+    "build": "node scripts/run.mjs build",
+    "test": "node scripts/run.mjs test",
+    "check": "node scripts/run.mjs check"
+  }
+}
