@@ -1,14 +1,47 @@
-import { NavLink, Link } from 'react-router';
+import { useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router';
+import { useAuth } from '../auth';
 
 export default function Header() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+
+  async function signOut() {
+    setError('');
+    try {
+      await logout();
+      navigate('/login');
+    } catch {
+      setError('Sign-out failed. Try again.');
+    }
+  }
+
   return (
     <header className="site-header">
       <Link className="site-header__name" to="/">Compartment</Link>
       <nav className="site-nav" aria-label="Sections">
         <ul className="site-nav__list">
-          <li><NavLink to="/" end>Library</NavLink></li>
+          {user ? (
+            <>
+              <li><NavLink to="/" end>Library</NavLink></li>
+              <li><NavLink to="/profile">Profile</NavLink></li>
+            </>
+          ) : (
+            <>
+              <li><NavLink to="/login">Sign in</NavLink></li>
+              <li><NavLink to="/register">Register</NavLink></li>
+            </>
+          )}
         </ul>
       </nav>
+      {user && (
+        <div className="session">
+          <span className="session__who">{user.username} <span aria-hidden="true">/</span> {user.role_label} <span aria-hidden="true">/</span> L{user.clearance}</span>
+          <button className="button button--quiet" type="button" onClick={signOut}>Sign out</button>
+          {error && <span className="field__error" role="alert">{error}</span>}
+        </div>
+      )}
     </header>
   );
 }
