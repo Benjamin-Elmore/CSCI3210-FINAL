@@ -40,7 +40,7 @@ export default function Audit() {
 
   return (
     <section className="section section--num" aria-labelledby="audit-title">
-      <h1 id="audit-title" className="section__title"><span aria-hidden="true">06 / </span>Audit log</h1>
+      <h1 id="audit-title" className="section__title"><span aria-hidden="true">07 / </span>Audit log</h1>
       <p className="section__lede">
         Every sign-in, document view and edit, read-in decision and denied attempt, newest first. Rows cannot be changed or deleted.
       </p>

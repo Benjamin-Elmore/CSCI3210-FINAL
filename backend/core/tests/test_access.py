@@ -1,6 +1,7 @@
 import csv
 import io
 from datetime import timedelta
+from unittest import mock
 
 from django.utils import timezone
 
@@ -9,7 +10,13 @@ from core.tests.test_documents import DemoWorldTestCase
 
 
 class RoleGateTests(DemoWorldTestCase):
-    ADMIN_ROUTES = ["/api/admin/users/", "/api/admin/teams/", "/api/admin/audit/", "/api/admin/audit/export.csv"]
+    ADMIN_ROUTES = [
+        "/api/admin/users/",
+        "/api/admin/teams/",
+        "/api/admin/stats/",
+        "/api/admin/audit/",
+        "/api/admin/audit/export.csv",
+    ]
 
     def test_engineers_cannot_reach_access_or_admin_routes(self):
         for url in ["/api/read-ins/", "/api/people/", *self.ADMIN_ROUTES]:
@@ -236,3 +243,44 @@ class AuditLogTests(DemoWorldTestCase):
         evil = next(row for row in rows if "HYPERLINK" in row[2])
         self.assertEqual(evil[2:5], ["'=HYPERLINK(1)", "'+evil", "'@x"])
         self.assertTrue(AuditLog.objects.filter(action="audit.export", actor=self.users["officer"]).exists())
+
+
+class StatsTests(DemoWorldTestCase):
+    def test_account_counts(self):
+        data = self.get("officer", "/api/admin/stats/").json()
+        accounts = data["accounts"]
+        self.assertEqual(accounts["total"], len(self.users))
+        self.assertEqual(sum(r["count"] for r in accounts["by_role"]), accounts["total"])
+        self.assertEqual(sum(c["count"] for c in accounts["by_clearance"]), accounts["total"])
+        roles = {r["value"]: r["count"] for r in accounts["by_role"]}
+        self.assertEqual(roles["security_officer"], 1)
+        self.assertEqual(roles["lead"], 2)
+
+    def test_sign_ins_failures_and_sign_ups_per_day(self):
+        response = self.client.post(
+            "/api/auth/login/", {"username": "eng_ee", "password": "wrong"}, content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 400)
+        AuditLog.record(self.users["eng_sw"], "auth.login", target=self.users["eng_sw"])
+        AuditLog.record(self.users["eng_sw"], "auth.login", target=self.users["eng_sw"])
+        AuditLog.record(self.users["newhire"], "auth.register", target=self.users["newhire"])
+        data = self.get("officer", "/api/admin/stats/?days=7").json()
+        activity = data["activity"]
+        self.assertEqual(len(activity["daily"]), 7)
+        self.assertEqual(activity["daily"][0]["date"], timezone.now().date().isoformat())  # newest first
+        self.assertEqual(
+            (activity["logins"], activity["failed_logins"], activity["registrations"], activity["unique_users"]),
+            (2, 1, 1, 1),
+        )
+        self.assertEqual(activity["daily"][0]["failed"], 1)
+        self.assertEqual(data["recent"][0]["username"], "newhire")
+
+    def test_old_events_fall_outside_the_window(self):
+        AuditLog.record(self.users["eng_sw"], "auth.login", target=self.users["eng_sw"])
+        # Audit rows are append-only, so move the clock forward instead of backdating the row.
+        with mock.patch("core.admin_views.timezone.now", return_value=timezone.now() + timedelta(days=8)):
+            data = self.get("officer", "/api/admin/stats/?days=7").json()
+        self.assertEqual(data["activity"]["logins"], 0)
+
+    def test_bad_window(self):
+        self.assertEqual(self.get("officer", "/api/admin/stats/?days=5").status_code, 400)

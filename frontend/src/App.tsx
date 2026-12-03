@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router';
 import Layout from './components/Layout';
 import RequireAuth from './components/RequireAuth';
 import Audit from './pages/Audit';
+import StatsPage from './pages/Stats';
 import DocumentForm from './pages/DocumentForm';
 import DocumentPage from './pages/DocumentPage';
 import FilePage from './pages/FilePage';
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="documents/:id/revisions/:number" element={<RequireAuth><History /></RequireAuth>} />
         <Route path="read-ins" element={<RequireAuth roles={['lead', 'security_officer']}><ReadIns /></RequireAuth>} />
         <Route path="admin/users" element={<RequireAuth roles={['security_officer']}><Users /></RequireAuth>} />
+        <Route path="admin/stats" element={<RequireAuth roles={['security_officer']}><StatsPage /></RequireAuth>} />
         <Route path="admin/audit" element={<RequireAuth roles={['security_officer']}><Audit /></RequireAuth>} />
         <Route path="*" element={<NotFound />} />
       </Route>

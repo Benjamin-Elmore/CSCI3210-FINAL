@@ -1,10 +1,12 @@
-"""Security Officer tools: the user list (role, clearance, teams) and the audit log with CSV export (feature 15)."""
+"""Security Officer tools: the user list (role, clearance, teams), account and sign-in stats, and the audit log
+with CSV export (feature 15)."""
 
 import csv
 from datetime import UTC, datetime, time, timedelta
 
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Prefetch, Q
+from django.db.models.functions import TruncDate
 from django.http import StreamingHttpResponse
 from django.utils import timezone
 from rest_framework import status
@@ -12,7 +14,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
-from core.models import AuditLog, ReadIn, Team, User
+from core.models import AuditLog, Clearance, ReadIn, Role, Team, User
 from core.permissions import IsSecurityOfficer
 from core.serializers import AdminUserSerializer, AdminUserUpdateSerializer, AuditLogSerializer
 
@@ -171,3 +173,76 @@ def audit_export(request):
     response["Content-Disposition"] = f'attachment; filename="compartment-audit-{stamp}.csv"'
     response["Cache-Control"] = "no-store"
     return response
+
+
+STATS_WINDOWS = (7, 30, 90)
+
+
+@api_view(["GET"])
+@permission_classes([IsSecurityOfficer])
+def stats(request):
+    """Account numbers plus sign-in and sign-up counts per UTC day, all from User rows and the audit log."""
+    days_param = request.query_params.get("days", "30")
+    if not days_param.isdigit() or int(days_param) not in STATS_WINDOWS:
+        return Response({"days": [f"Pick one of {', '.join(map(str, STATS_WINDOWS))}."]}, status=400)
+    days = int(days_param)
+    now = timezone.now()
+    today = now.astimezone(UTC).date()
+    first_day = today - timedelta(days=days - 1)
+    since = datetime.combine(first_day, time.min, tzinfo=UTC)
+
+    people = User.objects.all()
+    role_counts = dict(people.values_list("role").annotate(n=Count("id")))
+    clearance_counts = dict(people.values_list("clearance").annotate(n=Count("id")))
+    accounts = {
+        "total": people.count(),
+        "active": people.filter(is_active=True).count(),
+        "inactive": people.filter(is_active=False).count(),
+        "new_in_window": people.filter(date_joined__gte=since).count(),
+        "signed_in_7d": people.filter(last_login__gte=now - timedelta(days=7)).count(),
+        "signed_in_30d": people.filter(last_login__gte=now - timedelta(days=30)).count(),
+        "never_signed_in": people.filter(last_login__isnull=True).count(),
+        "by_role": [{"value": v, "label": label, "count": role_counts.get(v, 0)} for v, label in Role.choices],
+        "by_clearance": [
+            {"value": v, "label": label, "count": clearance_counts.get(v, 0)} for v, label in Clearance.choices
+        ],
+    }
+
+    events = AuditLog.objects.filter(action__in=("auth.login", "auth.register"), created_at__gte=since)
+    per_day = (
+        events.annotate(day=TruncDate("created_at", tzinfo=UTC))
+        .values("day")
+        .annotate(
+            logins=Count("id", filter=Q(action="auth.login", allowed=True)),
+            failed=Count("id", filter=Q(action="auth.login", allowed=False)),
+            registrations=Count("id", filter=Q(action="auth.register")),
+        )
+    )
+    by_day = {row["day"]: row for row in per_day}
+    daily = []
+    for offset in range(days):
+        day = first_day + timedelta(days=offset)
+        row = by_day.get(day, {})
+        daily.append(
+            {
+                "date": day.isoformat(),
+                "logins": row.get("logins", 0),
+                "failed": row.get("failed", 0),
+                "registrations": row.get("registrations", 0),
+            }
+        )
+    logins = events.filter(action="auth.login", allowed=True)
+    activity = {
+        "logins": sum(d["logins"] for d in daily),
+        "failed_logins": sum(d["failed"] for d in daily),
+        "registrations": sum(d["registrations"] for d in daily),
+        "unique_users": logins.values("actor").distinct().count(),
+        "daily": list(reversed(daily)),  # newest first
+    }
+    recent = [
+        {"username": e.actor.username if e.actor else None, "action": e.action, "created_at": e.created_at}
+        for e in events.filter(allowed=True).select_related("actor")[:10]
+    ]
+    return Response(
+        {"days": days, "windows": STATS_WINDOWS, "accounts": accounts, "activity": activity, "recent": recent}
+    )

@@ -528,3 +528,26 @@ main:focus { outline: none; }
 .csv-wrap:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 /* File names keep their exact case (README.txt is not readme.txt). */
 #main .page-header .file-title { text-transform: none; }
+
+/* ---------- Stats (Security Officer) ---------- */
+.stat-window { max-width: 14rem; margin-bottom: var(--space-5); }
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-5);
+}
+.stat { border: 1px solid var(--color-border); padding: var(--space-3) var(--space-4); margin: 0; }
+.stat dd { margin: 0; }
+.stat__label { font-family: var(--font-mono); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-muted); }
+.stat__value { font-family: var(--font-num); font-size: 2.75rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat__note { font-size: 0.85rem; color: var(--color-muted); }
+.stat-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-5); margin-bottom: var(--space-5); }
+.stat-table caption { text-align: left; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-muted); padding-bottom: var(--space-2); }
+.stat-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.stat-recent { list-style: none; padding: 0; margin: 0; }
+.stat-recent li { padding: var(--space-2) 0; border-top: 1px solid var(--color-border); }
+.stat-recent li .mono { color: var(--color-muted); margin-right: var(--space-2); }
+@media (max-width: 40em) {
+  .stack-table.stat-table .num { text-align: left; }
+}

@@ -168,6 +168,32 @@ export interface AuditPage {
   results: AuditEntry[];
 }
 
+export interface CountRow<T> { value: T; label: string; count: number }
+
+export interface Stats {
+  days: number;
+  windows: number[];
+  accounts: {
+    total: number;
+    active: number;
+    inactive: number;
+    new_in_window: number;
+    signed_in_7d: number;
+    signed_in_30d: number;
+    never_signed_in: number;
+    by_role: CountRow<Role>[];
+    by_clearance: CountRow<number>[];
+  };
+  activity: {
+    logins: number;
+    failed_logins: number;
+    registrations: number;
+    unique_users: number;
+    daily: { date: string; logins: number; failed: number; registrations: number }[];
+  };
+  recent: { username: string | null; action: string; created_at: string }[];
+}
+
 export type FileKind = 'image' | 'pdf' | 'text' | 'csv';
 
 export interface DocFile {
@@ -302,6 +328,7 @@ export const api = {
   adminUsers: () => request<AdminUser[]>('GET', 'admin/users/'),
   updateUser: (id: number, input: AdminUserInput) => request<AdminUser>('PATCH', `admin/users/${id}/`, input),
   teams: () => request<TeamRef[]>('GET', 'admin/teams/'),
+  stats: (days: number) => request<Stats>('GET', `admin/stats/?days=${days}`),
   audit: (filters: URLSearchParams) => {
     const query = filters.toString();
     return request<AuditPage>('GET', `admin/audit/${query ? `?${query}` : ''}`);

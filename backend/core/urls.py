@@ -26,6 +26,7 @@ urlpatterns = [
     path("admin/users/", admin_views.users, name="admin_users"),
     path("admin/users/<int:pk>/", admin_views.user, name="admin_user"),
     path("admin/teams/", admin_views.teams, name="admin_teams"),
+    path("admin/stats/", admin_views.stats, name="admin_stats"),
     path("admin/audit/", admin_views.audit, name="audit"),
     path("admin/audit/export.csv", admin_views.audit_export, name="audit_export"),
     re_path(r"^.*$", views.api_not_found),
