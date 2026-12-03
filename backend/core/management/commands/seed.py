@@ -20,8 +20,14 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--reset", action="store_true", help="Wipe the whole database first (DEBUG only).")
+        parser.add_argument(
+            "--if-empty", action="store_true", help="Do nothing if the database already has users (for deploys)."
+        )
 
-    def handle(self, *args, reset, **options):
+    def handle(self, *args, reset, if_empty, **options):
+        if if_empty and not reset and User.objects.exists():
+            self.stdout.write("Database already has users; seed skipped.")
+            return
         if reset:
             if not settings.DEBUG:
                 raise CommandError("--reset is only allowed with DJANGO_DEBUG=1.")

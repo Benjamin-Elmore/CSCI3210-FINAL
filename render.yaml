@@ -1,0 +1,26 @@
+# Render Blueprint: Render -> New -> Blueprint -> pick this repo. Free plan, HTTPS on <name>.onrender.com.
+# The free plan has no persistent disk, so every restart (deploy, or waking after ~15 idle minutes) starts
+# from a fresh SQLite database and re-seeds the demo world. That is fine for a demo.
+services:
+  - type: web
+    name: compartment
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: >-
+      cd backend && python manage.py migrate --noinput && python manage.py seed --if-empty &&
+      gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 2 --access-logfile -
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      # One strong password shared by the six demo accounts on the live site (the README ones only work locally).
+      - key: SEED_PASSWORD
+        sync: false
+      # From Umami Cloud -> Websites -> Add website. Leave empty to turn analytics off.
+      - key: UMAMI_WEBSITE_ID
+        sync: false

@@ -91,6 +91,13 @@ class SeedTests(TestCase):
         self.assertEqual(ReadIn.objects.filter(status="requested").count(), len(demo.PENDING_READ_INS))
         self.assertTrue(User.objects.get(username="eng_sw").check_password("Demo-Eng-2"))
 
+    def test_if_empty_seeds_once_then_skips(self):
+        call_command("seed", if_empty=True, stdout=StringIO())
+        out = StringIO()
+        call_command("seed", if_empty=True, stdout=out)
+        self.assertIn("skipped", out.getvalue())
+        self.assertEqual(User.objects.count(), len(demo.USERS))
+
     def test_demo_script_visibility(self):
         call_command("seed", stdout=StringIO())
         visible = {u.username: Document.objects.visible_to(u).count() for u in User.objects.all()}

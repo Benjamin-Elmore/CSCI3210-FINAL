@@ -43,6 +43,28 @@ Documents summarise the real code; each one has files: source files from the rep
 
 No virtual environment to activate: `scripts/run.mjs` finds `.venv` on Windows, macOS and Linux.
 
+## The 15 features
+
+| # | Feature | Where |
+|---|---|---|
+| 1 | Register an account (validated username and password; new accounts start as L0 Engineers; rate-limited) | Register page, `POST /api/auth/register/` |
+| 2 | Sign in with a session cookie (rate-limited to 5 tries a minute) | Sign-in page, `POST /api/auth/login/` |
+| 3 | Sign out (session flushed) | Header, `POST /api/auth/logout/` |
+| 4 | Roles and clearance: Engineer, Project Lead, Security Officer; L0 to L3 | `core/policy.py`, `core/permissions.py` |
+| 5 | Profile: role, clearance, active read-ins, editable bio | Profile page, `/api/me/` |
+| 6 | Create a document in Markdown (cleaned server-side); add files on its page | New document, `POST /api/documents/` |
+| 7 | Library of the documents you may see, with an empty state | Library page, `GET /api/documents/` |
+| 8 | Edit a document; every save is a new revision with a change note | Edit page, `PATCH /api/documents/<id>/` |
+| 9 | Archive a document (confirm dialog; permanent) | Document page, `DELETE /api/documents/<id>/` |
+| 10 | Revision history: read any old revision and restore it | History page, `/api/documents/<id>/revisions/` |
+| 11 | Filter by project and section | Library filters |
+| 12 | Filter by classification, type and status | Library filters |
+| 13 | Keyword search over titles, document numbers and text | Library search box, `?q=` |
+| 14 | Read-ins: Leads request, the Security Officer approves, sets expiry or revokes | Read-ins page, `/api/read-ins/` |
+| 15 | Administration: users, roles, clearance and teams; audit log with filters and CSV export | Users and Audit pages, `/api/admin/` |
+
+Also: file previews (image, PDF, CSV, text and source), and a Stats page for the Security Officer (accounts, sign-ins, sign-ups).
+
 ## Stack
 
 Django 5.2 + Django REST Framework, React 19 + TypeScript (strict) + Vite. SQLite by default, Postgres when `DATABASE_URL` is set. Django serves both the API and the built frontend from one origin.
@@ -61,6 +83,17 @@ The rule lives only in `backend/core/policy.py`; `Document.objects.visible_to(us
 - The audit log is append-only: the model refuses to update or delete rows.
 - Files: allowlisted types only (images, PDF, CSV, text/source), max 10 MB, and the bytes must match the extension. Stored under random names outside any public URL; every download goes through the document's access rule, is logged, and is sent `no-store`. Text is always served as `text/plain`, never HTML. Audit CSV export escapes spreadsheet formulas.
 - Production: HTTPS redirect, HSTS, secure cookies. `npm run check` runs Django's `check --deploy` against production settings.
+
+## Deploy (Render, HTTPS)
+
+`render.yaml` is a Render Blueprint. In Render: **New → Blueprint**, pick this repository, and fill in two values:
+
+- `SEED_PASSWORD`: one strong password for the six demo accounts on the live site. The README passwords above only work locally.
+- `UMAMI_WEBSITE_ID`: from Umami Cloud (**Websites → Add website**). Leave it empty to turn analytics off.
+
+Render builds with `pip`, runs migrations, seeds the demo world if the database is empty, and serves with gunicorn on `https://<name>.onrender.com`. The site's own host name is picked up from Render, and `DJANGO_SECRET_KEY` is generated. The free plan has no persistent disk: each restart (a deploy, or waking after about 15 idle minutes) starts a fresh demo world, so accounts made on the live site don't last.
+
+Analytics: Umami counts page views without cookies. The script tag is only added when `UMAMI_WEBSITE_ID` is set, and the Content Security Policy then allows only that script's origin.
 
 ## AI assistance
 

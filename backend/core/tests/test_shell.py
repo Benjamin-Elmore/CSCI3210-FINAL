@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 
 class SpaShellTests(TestCase):
@@ -21,6 +21,16 @@ class SpaShellTests(TestCase):
         self.assertNotIn("unsafe-inline", csp)
         self.assertEqual(response.headers["X-Frame-Options"], "DENY")
         self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+
+    def test_no_analytics_script_without_website_id(self):
+        self.assertNotContains(self.client.get("/"), "umami")
+
+    @override_settings(UMAMI_WEBSITE_ID="abc-123", UMAMI_SCRIPT_URL="https://cloud.umami.is/script.js")
+    def test_umami_script_added_when_configured(self):
+        self.assertContains(
+            self.client.get("/"),
+            '<script defer src="https://cloud.umami.is/script.js" data-website-id="abc-123"></script>',
+        )
 
 
 class ApiRoutingTests(TestCase):
