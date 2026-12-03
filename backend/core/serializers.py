@@ -1,9 +1,10 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers
 
 from core import policy
-from core.models import Clearance, DocStatus, DocType, Document, ReadIn, Revision, Role, User
+from core.models import AuditLog, Clearance, DocStatus, DocType, Document, ReadIn, Revision, Role, Team, User
 
 
 class ReadInSummarySerializer(serializers.ModelSerializer):
@@ -129,3 +130,82 @@ class RevisionSerializer(serializers.ModelSerializer):
 class RevisionDetailSerializer(RevisionSerializer):
     class Meta(RevisionSerializer.Meta):
         fields = RevisionSerializer.Meta.fields + ["body_md", "body_html"]
+
+
+class ReadInSerializer(serializers.ModelSerializer):
+    user = serializers.CharField(source="user.username")
+    project = serializers.CharField(source="project.code")
+    project_name = serializers.CharField(source="project.name")
+    status_label = serializers.CharField(source="get_status_display")
+    requested_by = serializers.CharField(source="requested_by.username")
+    approved_by = serializers.CharField(source="approved_by.username", default=None)
+    expired = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ReadIn
+        fields = [
+            "id", "user", "project", "project_name", "status", "status_label", "expired", "requested_by",
+            "approved_by", "created_at", "approved_at", "expires_at", "revoked_at",
+        ]
+
+    def get_expired(self, read_in):
+        return read_in.status == ReadIn.Status.ACTIVE and read_in.expires_at is not None and (
+            read_in.expires_at <= timezone.now()
+        )
+
+
+class ReadInRequestSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150)
+    project = serializers.CharField(max_length=3)
+
+
+class ReadInUpdateSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=["approve", "revoke", "set_expiry"])
+    expires_at = serializers.DateTimeField(required=False, allow_null=True)
+
+    def validate_expires_at(self, value):
+        if value is not None and value <= timezone.now():
+            raise serializers.ValidationError("Pick a date in the future, or leave it blank for no expiry.")
+        return value
+
+
+class AdminUserSerializer(serializers.ModelSerializer):
+    role_label = serializers.CharField(source="get_role_display")
+    clearance_label = serializers.CharField(source="get_clearance_display")
+    teams = serializers.SerializerMethodField()
+    read_ins = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            "id", "username", "role", "role_label", "clearance", "clearance_label", "is_active", "teams", "read_ins",
+            "date_joined",
+        ]
+
+    def get_teams(self, user):
+        return [{"id": team.id, "name": team.name} for team in user.teams.all()]
+
+    def get_read_ins(self, user):
+        # `active_read_in_list` is prefetched by the view: active and unexpired only.
+        return [r.project.code for r in getattr(user, "active_read_in_list", [])]
+
+
+class AdminUserUpdateSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(choices=Role.choices, required=False)
+    clearance = serializers.ChoiceField(choices=Clearance.choices, required=False)
+    teams = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, max_length=50)
+
+    def validate_teams(self, value):
+        ids = set(value)
+        found = set(Team.objects.filter(pk__in=ids).values_list("id", flat=True))
+        if found != ids:
+            raise serializers.ValidationError("Unknown team.")
+        return sorted(ids)
+
+
+class AuditLogSerializer(serializers.ModelSerializer):
+    actor = serializers.CharField(source="actor.username", default=None)
+
+    class Meta:
+        model = AuditLog
+        fields = ["id", "created_at", "actor", "action", "target_type", "target_id", "allowed", "ip"]

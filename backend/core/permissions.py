@@ -1,25 +1,43 @@
-"""Role gates for routes. Document access is not decided here; that is core.policy."""
+"""Role gates for routes. Document access is not decided here; that is core.policy.
+A refused role check is written to the audit log, so denied attempts on admin routes are visible."""
 
 from rest_framework.permissions import BasePermission
 
-
-class IsLead(BasePermission):
-    message = "Only Project Leads can do this."
-
-    def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and request.user.is_lead)
+from core.models import AuditLog
 
 
-class IsSecurityOfficer(BasePermission):
-    message = "Only Security Officers can do this."
-
-    def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and request.user.is_security_officer)
-
-
-class IsLeadOrSecurityOfficer(BasePermission):
-    message = "Only Project Leads and Security Officers can do this."
+class RolePermission(BasePermission):
+    def allows(self, user):
+        raise NotImplementedError
 
     def has_permission(self, request, view):
         user = request.user
-        return bool(user and user.is_authenticated and (user.is_lead or user.is_security_officer))
+        if not (user and user.is_authenticated):
+            return False  # DRF answers 403 "not authenticated"; nothing to attribute
+        if self.allows(user):
+            return True
+        AuditLog.record(
+            user, "role.denied", allowed=False, request=request, target_type="Route", target_id=request.path[:40]
+        )
+        return False
+
+
+class IsLead(RolePermission):
+    message = "Only Project Leads can do this."
+
+    def allows(self, user):
+        return user.is_lead
+
+
+class IsSecurityOfficer(RolePermission):
+    message = "Only Security Officers can do this."
+
+    def allows(self, user):
+        return user.is_security_officer
+
+
+class IsLeadOrSecurityOfficer(RolePermission):
+    message = "Only Project Leads and Security Officers can do this."
+
+    def allows(self, user):
+        return user.is_lead or user.is_security_officer

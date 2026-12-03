@@ -264,7 +264,8 @@ class AuditLog(models.Model):
         return cls.objects.create(
             actor=user,
             action=action,
-            target_type=type(target).__name__ if target is not None else target_type,
+            # _meta, not type(): request.user is a lazy wrapper whose type name is "SimpleLazyObject".
+            target_type=target._meta.object_name if target is not None else target_type,
             target_id=str(target.pk) if target is not None else str(target_id),
             allowed=allowed,
             ip=request.META.get("REMOTE_ADDR") if request is not None else None,

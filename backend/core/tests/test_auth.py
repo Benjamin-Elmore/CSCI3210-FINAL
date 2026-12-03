@@ -1,6 +1,7 @@
 from datetime import timedelta
 from types import SimpleNamespace
 
+from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
@@ -111,7 +112,8 @@ class LoginLogoutTests(AuthTestCase):
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.cookies["sessionid"].value, "")
         self.assertEqual(self.client.get("/api/me/").status_code, 403)
-        self.assertTrue(AuditLog.objects.filter(action="auth.logout", actor=self.user).exists())
+        logout_entry = AuditLog.objects.get(action="auth.logout", actor=self.user)
+        self.assertEqual(logout_entry.target_type, "User")
 
     def test_login_and_logout_need_a_csrf_token(self):
         client = Client(enforce_csrf_checks=True)
@@ -172,12 +174,12 @@ class ProfileTests(AuthTestCase):
 
 class RolePermissionTests(TestCase):
     def check(self, permission, role, authenticated=True):
-        user = SimpleNamespace(
-            is_authenticated=authenticated,
-            is_lead=role == Role.LEAD,
-            is_security_officer=role == Role.SECURITY_OFFICER,
-        )
-        return permission().has_permission(SimpleNamespace(user=user), None)
+        if authenticated:
+            user, _ = User.objects.get_or_create(username=f"gate_{role}", defaults={"role": role})
+        else:
+            user = AnonymousUser()
+        request = SimpleNamespace(user=user, path="/api/gate-test/", META={})
+        return permission().has_permission(request, None)
 
     def test_role_gates(self):
         expected = {

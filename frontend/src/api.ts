@@ -98,6 +98,75 @@ export interface ProjectAccess {
   sections: { id: number; name: string }[];
 }
 
+export type ReadInStatus = 'requested' | 'active' | 'revoked';
+
+export interface ReadIn {
+  id: number;
+  user: string;
+  project: string;
+  project_name: string;
+  status: ReadInStatus;
+  status_label: string;
+  expired: boolean;
+  requested_by: string;
+  approved_by: string | null;
+  created_at: string;
+  approved_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+}
+
+export type ReadInAction = 'approve' | 'revoke' | 'set_expiry';
+
+export interface TeamRef {
+  id: number;
+  name: string;
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  role: Role;
+  role_label: string;
+  clearance: Level;
+  clearance_label: string;
+  is_active: boolean;
+  teams: TeamRef[];
+  read_ins: string[];
+  date_joined: string;
+}
+
+export interface AdminUserInput {
+  role?: Role;
+  clearance?: Level;
+  teams?: number[];
+}
+
+export const ROLES: readonly { value: Role; label: string }[] = [
+  { value: 'engineer', label: 'Engineer' },
+  { value: 'lead', label: 'Project Lead' },
+  { value: 'security_officer', label: 'Security Officer' },
+];
+
+export interface AuditEntry {
+  id: number;
+  created_at: string;
+  actor: string | null;
+  action: string;
+  target_type: string;
+  target_id: string;
+  allowed: boolean;
+  ip: string | null;
+}
+
+export interface AuditPage {
+  count: number;
+  page: number;
+  pages: number;
+  actions: string[];
+  results: AuditEntry[];
+}
+
 export type FieldErrors = Record<string, string[]>;
 
 export class ApiError extends Error {
@@ -187,7 +256,32 @@ export const api = {
     request<RevisionDetail>('GET', `documents/${encodeURIComponent(id)}/revisions/${encodeURIComponent(n)}/`),
   restoreRevision: (id: string, n: number) =>
     request<DocumentDetail>('POST', `documents/${encodeURIComponent(id)}/revisions/${n}/restore/`, {}),
+  readIns: (status: string) => request<ReadIn[]>('GET', `read-ins/${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  requestReadIn: (username: string, project: string) => request<ReadIn>('POST', 'read-ins/', { username, project }),
+  updateReadIn: (id: number, action: ReadInAction, expiresAt?: string | null) =>
+    request<ReadIn>('PATCH', `read-ins/${id}/`, expiresAt === undefined ? { action } : { action, expires_at: expiresAt }),
+  people: () => request<string[]>('GET', 'people/'),
+  adminUsers: () => request<AdminUser[]>('GET', 'admin/users/'),
+  updateUser: (id: number, input: AdminUserInput) => request<AdminUser>('PATCH', `admin/users/${id}/`, input),
+  teams: () => request<TeamRef[]>('GET', 'admin/teams/'),
+  audit: (filters: URLSearchParams) => {
+    const query = filters.toString();
+    return request<AuditPage>('GET', `admin/audit/${query ? `?${query}` : ''}`);
+  },
 };
+
+// Plain link target (not fetch) so the browser downloads the file with the session cookie.
+export function auditExportUrl(filters: URLSearchParams): string {
+  const next = new URLSearchParams(filters);
+  next.delete('page');
+  const query = next.toString();
+  return `/api/admin/audit/export.csv${query ? `?${query}` : ''}`;
+}
+
+// A date input's day, as the end of that day in the user's time zone.
+export function endOfDay(day: string): string | null {
+  return day ? new Date(`${day}T23:59:59`).toISOString() : null;
+}
 
 export function formatDate(value: string): string {
   return new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });

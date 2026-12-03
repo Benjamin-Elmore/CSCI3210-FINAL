@@ -25,6 +25,13 @@ export default function Header() {
           {user ? (
             <>
               <li><NavLink to="/" end>Library</NavLink></li>
+              {(user.role === 'lead' || user.role === 'security_officer') && <li><NavLink to="/read-ins">Read-ins</NavLink></li>}
+              {user.role === 'security_officer' && (
+                <>
+                  <li><NavLink to="/admin/users">Users</NavLink></li>
+                  <li><NavLink to="/admin/audit">Audit</NavLink></li>
+                </>
+              )}
               <li><NavLink to="/profile">Profile</NavLink></li>
             </>
           ) : (
