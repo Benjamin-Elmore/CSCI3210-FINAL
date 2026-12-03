@@ -9,7 +9,7 @@ services:
     buildCommand: pip install -r backend/requirements.txt
     startCommand: >-
       cd backend && python manage.py migrate --noinput && python manage.py seed --if-empty &&
-      gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 2 --access-logfile -
+      gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 1 --threads 4 --access-logfile -
     healthCheckPath: /api/health/
     envVars:
       - key: PYTHON_VERSION
