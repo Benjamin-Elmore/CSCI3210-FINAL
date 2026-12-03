@@ -15,6 +15,8 @@ npm run demo
 
 Open http://127.0.0.1:8000. `npm run demo` rebuilds the demo world every time it starts.
 
+**Python only (no Node):** `python run.py` does the same in one step. It creates `.venv` and installs packages on the first run, rebuilds the demo world, and serves on :8000. Options: `--keep-data`, `--port 8080`, `--open`.
+
 ### Demo logins (local only)
 
 | Login | Password | Role | Clearance | Read into | Teams |
