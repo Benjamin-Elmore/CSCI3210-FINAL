@@ -1,6 +1,6 @@
 from django.urls import path, re_path
 
-from core import access_views, admin_views, auth_views, document_views, views
+from core import access_views, admin_views, auth_views, document_views, file_views, views
 
 urlpatterns = [
     path("health/", views.health, name="health"),
@@ -17,6 +17,9 @@ urlpatterns = [
     path(
         "documents/<int:pk>/revisions/<int:number>/restore/", document_views.restore_revision, name="restore_revision"
     ),
+    path("documents/<int:pk>/files/", file_views.document_files, name="document_files"),
+    path("documents/<int:pk>/files/<int:file_id>/", file_views.document_file, name="document_file"),
+    path("documents/<int:pk>/files/<int:file_id>/content/", file_views.file_content, name="file_content"),
     path("read-ins/", access_views.read_ins, name="read_ins"),
     path("read-ins/<int:pk>/", access_views.read_in, name="read_in"),
     path("people/", access_views.people, name="people"),

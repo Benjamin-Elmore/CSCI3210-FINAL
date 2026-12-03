@@ -4,7 +4,19 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from core import policy
-from core.models import AuditLog, Clearance, DocStatus, DocType, Document, ReadIn, Revision, Role, Team, User
+from core.models import (
+    Attachment,
+    AuditLog,
+    Clearance,
+    DocStatus,
+    DocType,
+    Document,
+    ReadIn,
+    Revision,
+    Role,
+    Team,
+    User,
+)
 
 
 class ReadInSummarySerializer(serializers.ModelSerializer):
@@ -90,12 +102,14 @@ class DocumentListSerializer(serializers.ModelSerializer):
 class DocumentDetailSerializer(DocumentListSerializer):
     project_name = serializers.CharField(source="project.name")
     revision_count = serializers.SerializerMethodField()
+    file_count = serializers.SerializerMethodField()
     can_edit = serializers.SerializerMethodField()
     can_archive = serializers.SerializerMethodField()
 
     class Meta(DocumentListSerializer.Meta):
         fields = DocumentListSerializer.Meta.fields + [
-            "project_name", "body_md", "body_html", "created_at", "revision_count", "can_edit", "can_archive",
+            "project_name", "body_md", "body_html", "created_at", "revision_count", "file_count", "can_edit",
+            "can_archive",
         ]
 
     # The UI uses these flags to show or hide buttons; the API re-checks the policy on every write.
@@ -104,6 +118,9 @@ class DocumentDetailSerializer(DocumentListSerializer):
 
     def get_can_archive(self, doc):
         return policy.can_archive(self.context["request"].user, doc)
+
+    def get_file_count(self, doc):
+        return doc.attachments.count()
 
     def get_revision_count(self, doc):
         return doc.revisions.count()
@@ -209,3 +226,17 @@ class AuditLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = AuditLog
         fields = ["id", "created_at", "actor", "action", "target_type", "target_id", "allowed", "ip"]
+
+
+class AttachmentSerializer(serializers.ModelSerializer):
+    uploaded_by = serializers.CharField(source="uploaded_by.username")
+    kind_label = serializers.CharField(source="get_kind_display")
+    can_delete = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Attachment
+        fields = ["id", "name", "kind", "kind_label", "size", "uploaded_by", "created_at", "can_delete"]
+
+    def get_can_delete(self, attachment):
+        request = self.context["request"]
+        return policy.can_delete_file(request.user, attachment.document, attachment)

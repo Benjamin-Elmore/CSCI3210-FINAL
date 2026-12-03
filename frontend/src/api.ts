@@ -66,6 +66,7 @@ export interface DocumentDetail extends DocumentSummary {
   body_html: string;
   created_at: string;
   revision_count: number;
+  file_count: number;
   can_edit: boolean;
   can_archive: boolean;
 }
@@ -167,6 +168,26 @@ export interface AuditPage {
   results: AuditEntry[];
 }
 
+export type FileKind = 'image' | 'pdf' | 'text' | 'csv';
+
+export interface DocFile {
+  id: number;
+  name: string;
+  kind: FileKind;
+  kind_label: string;
+  size: number;
+  uploaded_by: string;
+  created_at: string;
+  can_delete: boolean;
+}
+
+export interface FileList {
+  files: DocFile[];
+  can_upload: boolean;
+  allowed: string[];
+  max_bytes: number;
+}
+
 export type FieldErrors = Record<string, string[]>;
 
 export class ApiError extends Error {
@@ -209,14 +230,16 @@ type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (method !== 'GET') headers['X-CSRFToken'] = csrfToken();
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  // FormData (file uploads) sets its own multipart Content-Type with the boundary.
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   let response: Response;
   try {
     response = await fetch(`/api/${path}`, {
       method,
       headers,
       credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, 'Could not reach the server. Check your connection and try again.');
@@ -256,6 +279,21 @@ export const api = {
     request<RevisionDetail>('GET', `documents/${encodeURIComponent(id)}/revisions/${encodeURIComponent(n)}/`),
   restoreRevision: (id: string, n: number) =>
     request<DocumentDetail>('POST', `documents/${encodeURIComponent(id)}/revisions/${n}/restore/`, {}),
+  files: (id: string) => request<FileList>('GET', `documents/${encodeURIComponent(id)}/files/`),
+  file: (id: string, fileId: string) =>
+    request<DocFile>('GET', `documents/${encodeURIComponent(id)}/files/${encodeURIComponent(fileId)}/`),
+  uploadFile: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return request<DocFile>('POST', `documents/${encodeURIComponent(id)}/files/`, form);
+  },
+  deleteFile: (id: string, fileId: number) =>
+    request<null>('DELETE', `documents/${encodeURIComponent(id)}/files/${fileId}/`),
+  fileText: async (id: string, fileId: string): Promise<string> => {
+    const response = await fetch(fileContentUrl(id, fileId), { credentials: 'same-origin' });
+    if (!response.ok) throw new ApiError(response.status, `Could not load the file (${response.status}).`);
+    return response.text();
+  },
   readIns: (status: string) => request<ReadIn[]>('GET', `read-ins/${status ? `?status=${encodeURIComponent(status)}` : ''}`),
   requestReadIn: (username: string, project: string) => request<ReadIn>('POST', 'read-ins/', { username, project }),
   updateReadIn: (id: number, action: ReadInAction, expiresAt?: string | null) =>
@@ -269,6 +307,17 @@ export const api = {
     return request<AuditPage>('GET', `admin/audit/${query ? `?${query}` : ''}`);
   },
 };
+
+export function fileContentUrl(id: string | number, fileId: string | number, download = false): string {
+  const base = `/api/documents/${encodeURIComponent(String(id))}/files/${encodeURIComponent(String(fileId))}/content/`;
+  return download ? `${base}?download=1` : base;
+}
+
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 // Plain link target (not fetch) so the browser downloads the file with the session cookie.
 export function auditExportUrl(filters: URLSearchParams): string {

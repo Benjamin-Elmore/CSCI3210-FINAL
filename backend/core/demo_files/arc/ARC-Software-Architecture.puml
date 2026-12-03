@@ -1,0 +1,69 @@
+@startuml ARC-Software-Architecture
+' Slide overview checked against ARC-Testing source on 2026-10-28.
+' Sources: lib/Sensor/ARC_Sensor.h, lib/Sensor/RS485InterfaceSensor.h,
+' lib/i2cComm/I2CBus.h, lib/RS485/RS485Comm.h.
+' Exports use a centered 2400 x 2400 white canvas.
+top to bottom direction
+scale 2300*2300
+
+<style>
+rectangle {
+  MinimumWidth 360
+  HorizontalAlignment center
+}
+</style>
+
+skinparam backgroundColor white
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 25
+skinparam defaultFontColor black
+skinparam ArrowColor black
+skinparam ArrowFontColor black
+skinparam ArrowFontSize 22
+skinparam ArrowThickness 3
+skinparam linetype polyline
+skinparam LineThickness 3
+skinparam roundcorner 14
+skinparam padding 40
+skinparam nodesep 85
+skinparam ranksep 100
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+  BorderThickness 3
+}
+skinparam frame {
+  BackgroundColor white
+  BorderColor black
+  BorderThickness 3
+  FontColor black
+  FontSize 32
+  FontStyle bold
+}
+skinparam titleFontSize 40
+skinparam titleFontColor black
+skinparam legendBackgroundColor white
+skinparam legendBorderColor white
+skinparam legendFontColor black
+skinparam legendPadding 20
+
+title ARC | Software Architecture
+
+frame "ARC" as arc {
+  rectangle "<b>I2CBus</b>" as bus
+
+  rectangle "<b>Sensor</b>" as sensor
+
+  rectangle "<b>RS485Comm</b>" as comm
+
+  rectangle "<b>RS485InterfaceSensor</b>" as contract
+
+  bus <-right- sensor : uses
+  bus -down[hidden]-> comm
+  sensor .down.|> contract : implements
+  comm -right-> contract : uses
+}
+
+@enduml

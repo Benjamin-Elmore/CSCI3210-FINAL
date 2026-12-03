@@ -1,0 +1,7 @@
+capture,source_photo,tx_packets,rx_packets,bad_packets,turnaround_us,timestamp_us,checksum,sensor,rs485_id,temp_c,raw_hex
+1,arc-rs485-v5-screen.jpg,510,59,0,17,80369526,13,temp1,2,27.3984,0DB3
+1,arc-rs485-v5-screen.jpg,510,59,0,17,80369526,13,temp2,3,28.0234,0E03
+1,arc-rs485-v5-screen.jpg,510,59,0,17,80369526,13,temp3,4,26.2969,0D26
+2,arc-rs485-bench.jpg,645,194,0,17,215649527,FF,temp1,2,27.5000,0DC0
+2,arc-rs485-bench.jpg,645,194,0,17,215649527,FF,temp2,3,28.0781,0E0A
+2,arc-rs485-bench.jpg,645,194,0,17,215649527,FF,temp3,4,26.3750,0D30

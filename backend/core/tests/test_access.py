@@ -15,15 +15,15 @@ class RoleGateTests(DemoWorldTestCase):
         for url in ["/api/read-ins/", "/api/people/", *self.ADMIN_ROUTES]:
             with self.subTest(url=url):
                 self.assertEqual(self.get("eng_sw", url).status_code, 403)
-        response = self.send("eng_sw", "post", "/api/read-ins/", {"username": "newhire", "project": "WRN"})
+        response = self.send("eng_sw", "post", "/api/read-ins/", {"username": "newhire", "project": "ARS"})
         self.assertEqual(response.status_code, 403)
 
     def test_leads_cannot_reach_admin_routes_or_approve(self):
         for url in self.ADMIN_ROUTES:
             with self.subTest(url=url):
-                self.assertEqual(self.get("lead_wrn", url).status_code, 403)
-        pending = ReadIn.objects.get(user__username="newhire", project__code="WRN")
-        response = self.send("lead_wrn", "patch", f"/api/read-ins/{pending.id}/", {"action": "approve"})
+                self.assertEqual(self.get("lead_ars", url).status_code, 403)
+        pending = ReadIn.objects.get(user__username="newhire", project__code="ARS")
+        response = self.send("lead_ars", "patch", f"/api/read-ins/{pending.id}/", {"action": "approve"})
         self.assertEqual(response.status_code, 403)
 
     def test_role_denials_are_audited(self):
@@ -44,86 +44,86 @@ class ReadInRequestTests(DemoWorldTestCase):
         return self.send(username, "post", "/api/read-ins/", {"username": person, "project": project})
 
     def test_lead_requests_for_own_project(self):
-        response = self.request_read_in("lead_bsl", "NEWHIRE", "bsl")
+        response = self.request_read_in("lead_arc", "NEWHIRE", "arc")
         self.assertEqual(response.status_code, 201, response.content)
         self.assertEqual(response.json()["status"], "requested")
         self.assertEqual(response.json()["user"], "newhire")
         self.assertTrue(AuditLog.objects.filter(action="readin.request", allowed=True).exists())
 
     def test_lead_cannot_request_for_a_project_they_dont_lead(self):
-        response = self.request_read_in("lead_wrn", "newhire", "BSL")
+        response = self.request_read_in("lead_ars", "newhire", "ARC")
         self.assertEqual(response.status_code, 400)
         self.assertIn("project", response.json())
 
     def test_rejects_unknown_self_and_duplicate(self):
-        self.assertIn("username", self.request_read_in("lead_wrn", "nobody", "WRN").json())
-        self.assertIn("username", self.request_read_in("lead_wrn", "lead_wrn", "WRN").json())
-        # eng_sw is already active on WRN; newhire already has a pending WRN request.
-        self.assertIn("already", self.request_read_in("lead_wrn", "eng_sw", "WRN").json()["username"][0])
-        self.assertIn("already", self.request_read_in("lead_wrn", "newhire", "WRN").json()["username"][0])
+        self.assertIn("username", self.request_read_in("lead_ars", "nobody", "ARS").json())
+        self.assertIn("username", self.request_read_in("lead_ars", "lead_ars", "ARS").json())
+        # eng_sw is already active on ARS; newhire already has a pending ARS request.
+        self.assertIn("already", self.request_read_in("lead_ars", "eng_sw", "ARS").json()["username"][0])
+        self.assertIn("already", self.request_read_in("lead_ars", "newhire", "ARS").json()["username"][0])
 
     def test_officer_cannot_request(self):
-        self.assertEqual(self.request_read_in("officer", "newhire", "BSL").status_code, 403)
+        self.assertEqual(self.request_read_in("officer", "newhire", "ARC").status_code, 403)
 
     def test_lead_sees_only_their_projects(self):
-        rows = self.get("lead_wrn", "/api/read-ins/").json()
+        rows = self.get("lead_ars", "/api/read-ins/").json()
         self.assertTrue(rows)
-        self.assertEqual({r["project"] for r in rows}, {"WRN"})
+        self.assertEqual({r["project"] for r in rows}, {"ARS"})
         self.assertEqual(len(self.get("officer", "/api/read-ins/").json()), ReadIn.objects.count())
         requested = self.get("officer", "/api/read-ins/?status=requested").json()
         self.assertEqual({r["status"] for r in requested}, {"requested"})
         self.assertEqual(self.get("officer", "/api/read-ins/?status=bogus").status_code, 400)
 
     def test_lead_cannot_patch_through_another_projects_id(self):
-        other = ReadIn.objects.get(user__username="eng_sw", project__code="BSL")
-        response = self.send("lead_wrn", "patch", f"/api/read-ins/{other.id}/", {"action": "revoke"})
+        other = ReadIn.objects.get(user__username="eng_sw", project__code="ARC")
+        response = self.send("lead_ars", "patch", f"/api/read-ins/{other.id}/", {"action": "revoke"})
         self.assertEqual(response.status_code, 403)
 
 
 class ReadInLifecycleTests(DemoWorldTestCase):
     """The grading walkthrough: approve -> documents appear -> revoke -> they disappear -> audit shows each step."""
 
-    def bsl_docs(self, username):
-        return {d["project"] for d in self.get(username, "/api/documents/").json()} & {"BSL"}
+    def arc_docs(self, username):
+        return {d["project"] for d in self.get(username, "/api/documents/").json()} & {"ARC"}
 
     def act(self, read_in, action, **extra):
         return self.send("officer", "patch", f"/api/read-ins/{read_in.id}/", {"action": action, **extra})
 
     def test_approve_then_revoke_changes_what_the_engineer_sees(self):
-        pending = ReadIn.objects.get(user__username="eng_sw", project__code="BSL")
-        self.assertEqual(self.bsl_docs("eng_sw"), {"BSL"})  # L0 overview only
-        before = {d["id"] for d in self.get("eng_sw", "/api/documents/?project=BSL").json()}
+        pending = ReadIn.objects.get(user__username="eng_sw", project__code="ARC")
+        self.assertEqual(self.arc_docs("eng_sw"), {"ARC"})  # L0 overview only
+        before = {d["id"] for d in self.get("eng_sw", "/api/documents/?project=ARC").json()}
 
         response = self.act(pending, "approve")
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["approved_by"], "officer")
-        after = {d["id"] for d in self.get("eng_sw", "/api/documents/?project=BSL").json()}
+        after = {d["id"] for d in self.get("eng_sw", "/api/documents/?project=ARC").json()}
         self.assertGreater(len(after), len(before))
-        autonomy = Document.objects.get(title="Hazard Detection Software Spec")  # BSL Autonomy, L2
+        autonomy = Document.objects.get(title="RS485 Packet Parser Spec")  # ARC Autonomy, L2
         self.assertIn(autonomy.id, after)
 
         self.assertEqual(self.act(pending, "revoke").status_code, 200)
-        self.assertEqual({d["id"] for d in self.get("eng_sw", "/api/documents/?project=BSL").json()}, before)
+        self.assertEqual({d["id"] for d in self.get("eng_sw", "/api/documents/?project=ARC").json()}, before)
         self.assertEqual(self.get("eng_sw", f"/api/documents/{autonomy.id}/").status_code, 404)
 
         actions = list(AuditLog.objects.filter(target_type="ReadIn").values_list("action", flat=True))
         self.assertEqual(actions, ["readin.revoke", "readin.approve"])
 
     def test_approve_with_expiry_and_expiry_hides_access(self):
-        pending = ReadIn.objects.get(user__username="eng_sw", project__code="BSL")
+        pending = ReadIn.objects.get(user__username="eng_sw", project__code="ARC")
         later = (timezone.now() + timedelta(days=30)).isoformat()
         self.assertEqual(self.act(pending, "approve", expires_at=later).status_code, 200)
         pending.refresh_from_db()
         self.assertIsNotNone(pending.expires_at)
         # Simulate the date passing: the policy stops honouring it with no other change.
         ReadIn.objects.filter(pk=pending.pk).update(expires_at=timezone.now() - timedelta(minutes=1))
-        autonomy = Document.objects.get(title="Hazard Detection Software Spec")
+        autonomy = Document.objects.get(title="RS485 Packet Parser Spec")
         self.assertEqual(self.get("eng_sw", f"/api/documents/{autonomy.id}/").status_code, 404)
         row = next(r for r in self.get("officer", "/api/read-ins/").json() if r["id"] == pending.id)
         self.assertTrue(row["expired"])
 
     def test_set_and_clear_expiry_on_active(self):
-        active = ReadIn.objects.get(user__username="eng_ee", project__code="BSL")
+        active = ReadIn.objects.get(user__username="eng_ee", project__code="ARC")
         later = (timezone.now() + timedelta(days=7)).isoformat()
         self.assertEqual(self.act(active, "set_expiry", expires_at=later).status_code, 200)
         self.assertIsNotNone(self.act(active, "set_expiry", expires_at=later).json()["expires_at"])
@@ -132,8 +132,8 @@ class ReadInLifecycleTests(DemoWorldTestCase):
         self.assertIn("expires_at", self.act(active, "set_expiry", expires_at=past).json())
 
     def test_invalid_transitions_are_409(self):
-        active = ReadIn.objects.get(user__username="eng_ee", project__code="BSL")
-        pending = ReadIn.objects.get(user__username="newhire", project__code="WRN")
+        active = ReadIn.objects.get(user__username="eng_ee", project__code="ARC")
+        pending = ReadIn.objects.get(user__username="newhire", project__code="ARS")
         self.assertEqual(self.act(active, "approve").status_code, 409)
         self.assertEqual(self.act(pending, "set_expiry", expires_at=None).status_code, 409)
         self.assertEqual(self.act(pending, "revoke").status_code, 200)  # denies the request
@@ -143,7 +143,7 @@ class ReadInLifecycleTests(DemoWorldTestCase):
     def test_officer_cannot_act_on_own_read_in(self):
         officer = self.users["officer"]
         own = ReadIn.objects.create(
-            user=officer, project=Document.objects.first().project, requested_by=self.users["lead_wrn"]
+            user=officer, project=Document.objects.first().project, requested_by=self.users["lead_ars"]
         )
         response = self.act(own, "approve")
         self.assertEqual(response.status_code, 403)
@@ -152,9 +152,9 @@ class ReadInLifecycleTests(DemoWorldTestCase):
         self.assertTrue(AuditLog.objects.filter(action="readin.approve", allowed=False).exists())
 
     def test_revoked_read_in_can_be_requested_again(self):
-        active = ReadIn.objects.get(user__username="eng_ee", project__code="WRN")
+        active = ReadIn.objects.get(user__username="eng_ee", project__code="ARS")
         self.act(active, "revoke")
-        response = self.send("lead_wrn", "post", "/api/read-ins/", {"username": "eng_ee", "project": "WRN"})
+        response = self.send("lead_ars", "post", "/api/read-ins/", {"username": "eng_ee", "project": "ARS"})
         self.assertEqual(response.status_code, 201, response.content)
 
 
@@ -162,13 +162,13 @@ class AdminUserTests(DemoWorldTestCase):
     def test_list_shows_role_clearance_teams_and_read_ins(self):
         rows = {u["username"]: u for u in self.get("officer", "/api/admin/users/").json()}
         self.assertEqual(set(rows), set(self.users))
-        self.assertEqual(rows["eng_ee"]["read_ins"], ["BSL", "WRN"])
-        self.assertEqual({t["name"] for t in rows["eng_sw"]["teams"]}, {"WRN-SW", "BSL-SW"})
+        self.assertEqual(rows["eng_ee"]["read_ins"], ["ARC", "ARS"])
+        self.assertEqual({t["name"] for t in rows["eng_sw"]["teams"]}, {"ARS-SW", "ARC-SW"})
         self.assertNotIn("password", rows["eng_sw"])
 
     def test_officer_updates_role_clearance_and_teams(self):
         newhire = self.users["newhire"]
-        team = Team.objects.get(project__code="WRN", discipline="ME")
+        team = Team.objects.get(project__code="ARS", discipline="ME")
         response = self.send(
             "officer", "patch", f"/api/admin/users/{newhire.id}/", {"role": "lead", "clearance": 2, "teams": [team.id]}
         )
@@ -196,7 +196,7 @@ class AdminUserTests(DemoWorldTestCase):
 class AuditLogTests(DemoWorldTestCase):
     def setUp(self):
         self.get("eng_sw", "/api/admin/users/")  # role.denied by eng_sw
-        loop = Document.objects.get(title="Flight Control Loop Requirements")
+        loop = Document.objects.get(title="Sensor Framework Overview")
         self.get("eng_sw", f"/api/documents/{loop.id}/")  # doc.view allowed
 
     def test_filters(self):

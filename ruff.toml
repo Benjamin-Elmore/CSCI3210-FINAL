@@ -1,7 +1,7 @@
 line-length = 120
 target-version = "py312"
 src = ["backend"]
-extend-exclude = ["backend/core/migrations"]
+extend-exclude = ["backend/core/migrations", "backend/core/demo_files"]
 
 [lint]
 select = ["E", "F", "I", "B", "UP", "DJ"]

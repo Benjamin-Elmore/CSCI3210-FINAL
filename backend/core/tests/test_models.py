@@ -95,13 +95,13 @@ class SeedTests(TestCase):
         call_command("seed", stdout=StringIO())
         visible = {u.username: Document.objects.visible_to(u).count() for u in User.objects.all()}
         self.assertEqual(
-            visible, {"officer": 3, "lead_wrn": 13, "lead_bsl": 14, "eng_sw": 7, "eng_ee": 6, "newhire": 3}
+            visible, {"officer": 3, "lead_ars": 13, "lead_arc": 14, "eng_sw": 7, "eng_ee": 6, "newhire": 3}
         )
-        # eng_sw is already on BSL-SW; approving the pending BSL read-in is what opens Basalt.
+        # eng_sw is already on ARC-SW; approving the pending ARC read-in is what opens ARC.
         eng_sw = User.objects.get(username="eng_sw")
-        before = Document.objects.visible_to(eng_sw).filter(project__code="BSL").count()
-        ReadIn.objects.filter(user=eng_sw, project__code="BSL").update(status="active")
-        after = Document.objects.visible_to(eng_sw).filter(project__code="BSL").count()
+        before = Document.objects.visible_to(eng_sw).filter(project__code="ARC").count()
+        ReadIn.objects.filter(user=eng_sw, project__code="ARC").update(status="active")
+        after = Document.objects.visible_to(eng_sw).filter(project__code="ARC").count()
         self.assertEqual((before, after), (1, 4))
 
 

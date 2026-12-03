@@ -1,15 +1,18 @@
 import os
+import shutil
+from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.files import File
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from core import demo
-from core.models import Document, Project, ReadIn, Section, Team, User
+from core import demo, files
+from core.models import Attachment, Document, Project, ReadIn, Section, Team, User
 
 
 class Command(BaseCommand):
@@ -23,6 +26,7 @@ class Command(BaseCommand):
             if not settings.DEBUG:
                 raise CommandError("--reset is only allowed with DJANGO_DEBUG=1.")
             call_command("flush", interactive=False, verbosity=0)
+            self.clear_media()
         elif User.objects.exists():
             raise CommandError("Database already has users. Use --reset to rebuild the demo world.")
 
@@ -33,7 +37,7 @@ class Command(BaseCommand):
             self.style.SUCCESS(
                 f"Seeded {Project.objects.count()} projects, {Team.objects.count()} teams, "
                 f"{Section.objects.count()} sections, {User.objects.count()} users, "
-                f"{Document.objects.count()} documents."
+                f"{Document.objects.count()} documents, {Attachment.objects.count()} files."
             )
         )
 
@@ -86,7 +90,9 @@ class Command(BaseCommand):
         for username, code, requester in demo.PENDING_READ_INS:
             ReadIn.objects.create(user=users[username], project=projects[code], requested_by=users[requester])
 
-        for i, (code, section_name, title, doc_type, level, status, author) in enumerate(demo.DOCUMENTS):
+        for i, (code, section_name, title, doc_type, level, status, author, body, attachments) in enumerate(
+            demo.DOCUMENTS
+        ):
             doc = Document(
                 title=title,
                 project=projects[code],
@@ -96,6 +102,27 @@ class Command(BaseCommand):
                 status=status,
                 author=users[author],
             )
-            for rev in range(1, i % 3 + 2):
-                doc.body_md = demo.body_for(title, section_name, rev)
+            revisions = i % 3 + 1
+            for rev in range(1, revisions + 1):
+                doc.body_md = demo.body_for(title, body, rev, revisions)
                 doc.save_revision(users[author], demo.CHANGE_NOTES[rev - 1])
+            for relative in attachments:
+                self.attach(doc, demo.FILES_DIR / relative, users[author])
+
+    def attach(self, doc, path, uploader):
+        """Add a demo file through the same checks as a real upload."""
+        with path.open("rb") as handle:
+            upload = File(handle, name=path.name)
+            name, kind, content_type, sha256 = files.check_upload(upload, settings.ATTACHMENT_MAX_BYTES)
+            attachment = Attachment(
+                document=doc, name=name, kind=kind, content_type=content_type, size=upload.size, sha256=sha256,
+                uploaded_by=uploader,
+            )
+            attachment.file.save(name, upload, save=False)
+            attachment.save()
+
+    def clear_media(self):
+        """--reset only: remove previously uploaded files (only the attachments folder under MEDIA_ROOT)."""
+        folder = Path(settings.MEDIA_ROOT) / "attachments"
+        if folder.is_dir():
+            shutil.rmtree(folder)

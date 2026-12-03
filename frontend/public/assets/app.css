@@ -458,3 +458,55 @@ main:focus { outline: none; }
   .toolbar > .button { width: 100%; }
   .pager { justify-content: space-between; }
 }
+
+/* ---------- Document files ---------- */
+
+.doc-files { max-width: var(--page-max); margin-block: var(--space-6); }
+
+.upload {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+  margin-top: var(--space-4);
+}
+
+.upload .field { flex: 1 1 18rem; }
+.upload input[type="file"] { padding: var(--space-2); font-family: var(--font-mono); font-size: 0.875rem; }
+
+.file-title { overflow-wrap: anywhere; }
+.file-preview { margin-block: var(--space-5); }
+
+.file-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border);
+}
+
+.file-pdf {
+  display: block;
+  width: 100%;
+  height: min(80vh, 60rem);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.file-text {
+  max-height: 70vh;
+  overflow: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  background: var(--color-code-bg);
+  font: 0.875rem/1.55 var(--font-mono);
+  tab-size: 4;
+}
+
+.csv-wrap { max-height: 70vh; overflow: auto; border: 1px solid var(--color-border); }
+.csv-table th, .csv-table td { padding-inline: var(--space-3); white-space: nowrap; }
+.csv-table thead th { position: sticky; top: 0; background: var(--color-bg); }
+
+.file-text:focus-visible,
+.csv-wrap:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* File names keep their exact case (README.txt is not readme.txt). */
+#main .page-header .file-title { text-transform: none; }

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { ApiError, api, formatDate } from '../api';
 import Banner from '../components/Banner';
 import ConfirmDialog from '../components/ConfirmDialog';
+import DocFiles from '../components/DocFiles';
 import Loading from '../components/Loading';
 import SafeHtml from '../components/SafeHtml';
 import { useToast } from '../components/Toast';
@@ -70,6 +71,7 @@ export default function DocumentPage() {
       )}
 
       <SafeHtml className="doc-body" html={doc.body_html} />
+      <DocFiles docId={id} />
       <Banner level={doc.classification} label={doc.classification_label} />
 
       <ConfirmDialog

@@ -82,3 +82,15 @@ def can_edit(user, doc, new_classification=None, new_section=None):
 
 def can_archive(user, doc):
     return can_edit(user, doc) and (doc.author_id == user.id or is_lead_on(user, doc.project))
+
+
+def can_upload(user, doc):
+    """Adding files is an edit: it needs the same section access as changing the text."""
+    return can_edit(user, doc)
+
+
+def can_delete_file(user, doc, attachment):
+    """Whoever uploaded it, the document's author, or a Lead on the project, provided they can still edit."""
+    if not can_edit(user, doc):
+        return False
+    return attachment.uploaded_by_id == user.id or doc.author_id == user.id or is_lead_on(user, doc.project)

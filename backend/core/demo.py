@@ -1,16 +1,28 @@
-"""The seeded demo world. Fictional projects, people and documents; invented L0-L3 labels only."""
+"""The seeded demo world: CBU Robotics' Arsenal sensor co-processor (Arsenal V2, the Ars2 firmware) and ARC
+(the ESP-IDF rewrite for Arsenal 3). Documents summarise the real code; files are copied from the repositories
+and from benjaminelmore.dev. The L0-L3 clearance labels and who-can-see-what are invented for the demo.
+
+Sources:
+  ARS  github.com/Benjamin-Elmore/Ars2Fork (fork of github.com/AndrewWillis7/Ars2), commit 2387361
+  ARC  github.com/Benjamin-Elmore/ARC, commit 9e892c8
+  Photos and ARC_Architecture.pdf: benjaminelmore.dev
+"""
+
+from pathlib import Path
 
 from core.models import Clearance, DocStatus, DocType, Role, Team
+
+FILES_DIR = Path(__file__).resolve().parent / "demo_files"
 
 SW, EE, ME = Team.Discipline.SOFTWARE, Team.Discipline.ELECTRICAL, Team.Discipline.MECHANICAL
 
 # username: (password, role, clearance, projects read into, teams as "CODE-DISCIPLINE")
 USERS = {
     "officer": ("Demo-Officer-1", Role.SECURITY_OFFICER, Clearance.L3, [], []),
-    "lead_wrn": ("Demo-Lead-1", Role.LEAD, Clearance.L3, ["WRN"], []),
-    "lead_bsl": ("Demo-Lead-2", Role.LEAD, Clearance.L3, ["BSL"], []),
-    "eng_sw": ("Demo-Eng-2", Role.ENGINEER, Clearance.L2, ["WRN"], ["WRN-SW", "BSL-SW"]),
-    "eng_ee": ("Demo-Eng-1", Role.ENGINEER, Clearance.L1, ["WRN", "BSL"], ["WRN-EE", "BSL-EE"]),
+    "lead_ars": ("Demo-Lead-1", Role.LEAD, Clearance.L3, ["ARS"], []),
+    "lead_arc": ("Demo-Lead-2", Role.LEAD, Clearance.L3, ["ARC"], []),
+    "eng_sw": ("Demo-Eng-2", Role.ENGINEER, Clearance.L2, ["ARS"], ["ARS-SW", "ARC-SW"]),
+    "eng_ee": ("Demo-Eng-1", Role.ENGINEER, Clearance.L1, ["ARS", "ARC"], ["ARS-EE", "ARC-EE"]),
     "newhire": ("Demo-New-0", Role.ENGINEER, Clearance.L0, [], []),
 }
 
@@ -18,19 +30,21 @@ USERS = {
 DEMO_PASSWORDS = {password for password, *_ in USERS.values()}
 
 # (user, project, requested by): open requests for the Security Officer to act on.
-PENDING_READ_INS = [("eng_sw", "BSL", "lead_bsl"), ("newhire", "WRN", "lead_wrn")]
+PENDING_READ_INS = [("eng_sw", "ARC", "lead_arc"), ("newhire", "ARS", "lead_ars")]
 
 # code: (name, description, {section: granted disciplines})
 PROJECTS = {
-    "WRN": (
-        "Wren",
-        "Fictional fixed-wing survey drone.",
-        {"Flight Software": [SW], "Power & Avionics": [EE], "Airframe": [ME], "Integration": [SW, EE, ME]},
+    "ARS": (
+        "Arsenal V2",
+        "Ars2: sensor co-processor firmware for the CBU Robotics VEX U robots. Seeed XIAO ESP32-S3, Arduino "
+        "framework, TCA9548A I2C mux, color and optical-odometry sensors, RS485 telemetry to the V5 Brain.",
+        {"Firmware": [SW], "Sensors & Wiring": [EE], "Mechanical": [ME], "Integration": [SW, EE, ME]},
     ),
-    "BSL": (
-        "Basalt",
-        "Fictional lunar rover.",
-        {"Autonomy": [SW], "Power Distribution": [EE], "Chassis & Mobility": [ME], "Integration": [SW, EE, ME]},
+    "ARC": (
+        "ARC",
+        "Embedded software for ARC, the Arsenal 3 board: a custom ESP32-S3 board running ESP-IDF in C++, with "
+        "a binary RS485 packet protocol, an I2CBus with two muxes, and TMP117 temperature sensors.",
+        {"Firmware": [SW], "Board & Bench": [EE], "Mounting": [ME], "Integration": [SW, EE, ME]},
     ),
 }
 
@@ -38,49 +52,177 @@ L0, L1, L2, L3 = Clearance.L0, Clearance.L1, Clearance.L2, Clearance.L3
 SPEC, ICD, TR, DR = DocType.SPEC, DocType.ICD, DocType.TEST_REPORT, DocType.DESIGN_REVIEW
 DRAFT, REVIEW, RELEASED = DocStatus.DRAFT, DocStatus.REVIEW, DocStatus.RELEASED
 
-# (project, section, title, type, classification, status, author)
+ARS_SRC = "Source: `Ars2Fork` (fork of `AndrewWillis7/Ars2`), commit `2387361`."
+ARC_SRC = "Source: `Benjamin-Elmore/ARC`, commit `9e892c8`."
+
+# (project, section, title, type, classification, status, author, [(heading, markdown)], [files])
+# Files are paths under demo_files/. Earlier revisions hold the first sections only, so History shows growth.
 DOCUMENTS = [
-    ("WRN", "Flight Software", "Flight Control Loop Requirements", SPEC, L1, RELEASED, "eng_sw"),
-    ("WRN", "Flight Software", "Waypoint Planner Design Review", DR, L2, REVIEW, "eng_sw"),
-    ("WRN", "Flight Software", "Autopilot Fault Handling Spec", SPEC, L3, DRAFT, "lead_wrn"),
-    ("WRN", "Power & Avionics", "Battery Management Board Spec", SPEC, L1, RELEASED, "eng_ee"),
-    ("WRN", "Power & Avionics", "Avionics Bay EMI Test Report", TR, L2, RELEASED, "lead_wrn"),
-    ("WRN", "Power & Avionics", "Power Rail Margin Design Review", DR, L3, REVIEW, "lead_wrn"),
-    ("WRN", "Airframe", "Wing Spar Load Test Report", TR, L1, RELEASED, "lead_wrn"),
-    ("WRN", "Airframe", "Folding Arm Hinge Spec", SPEC, L2, DRAFT, "lead_wrn"),
-    ("WRN", "Airframe", "Airframe Mass Budget Review", DR, L0, RELEASED, "lead_wrn"),
-    ("WRN", "Integration", "Wren Public Fact Sheet", SPEC, L0, RELEASED, "lead_wrn"),
-    ("WRN", "Integration", "Flight Computer to ESC ICD", ICD, L2, RELEASED, "eng_sw"),
-    ("WRN", "Integration", "Payload Bay Interface ICD", ICD, L1, REVIEW, "eng_ee"),
-    ("BSL", "Autonomy", "Hazard Detection Software Spec", SPEC, L2, RELEASED, "lead_bsl"),
-    ("BSL", "Autonomy", "Path Planner Simulation Test Report", TR, L1, RELEASED, "lead_bsl"),
-    ("BSL", "Autonomy", "Autonomy Mode Design Review", DR, L3, DRAFT, "lead_bsl"),
-    ("BSL", "Power Distribution", "Solar Array Regulator Spec", SPEC, L2, REVIEW, "lead_bsl"),
-    ("BSL", "Power Distribution", "Thermal Vacuum Power Test Report", TR, L3, RELEASED, "lead_bsl"),
-    ("BSL", "Power Distribution", "Harness Routing Design Review", DR, L1, DRAFT, "eng_ee"),
-    ("BSL", "Chassis & Mobility", "Wheel Module Spec", SPEC, L1, RELEASED, "lead_bsl"),
-    ("BSL", "Chassis & Mobility", "Rocker Suspension Drop Test Report", TR, L2, RELEASED, "lead_bsl"),
-    ("BSL", "Chassis & Mobility", "Chassis Thermal Design Review", DR, L2, REVIEW, "lead_bsl"),
-    ("BSL", "Integration", "Basalt Public Overview", SPEC, L0, RELEASED, "lead_bsl"),
-    ("BSL", "Integration", "Motor Controller to Autonomy ICD", ICD, L2, RELEASED, "lead_bsl"),
-    ("BSL", "Integration", "Science Payload ICD", ICD, L3, REVIEW, "lead_bsl"),
+    # ---------------- ARS Arsenal V2 ----------------
+    ("ARS", "Firmware", "Sensor Framework Overview", SPEC, L1, RELEASED, "eng_sw", [
+        ("Purpose", "Ars2 is a modular sensor framework for real-time robotics on the ESP32-S3. Every sensor is a "
+         "`SensorBase` subclass with a name, a TCA9548A mux channel, a blocking `readRaw()` and its own FreeRTOS "
+         f"task. {ARS_SRC}"),
+        ("Core rules", "- All I2C access goes through `I2CUtils` and is mutex-protected\n"
+         "- `readRaw()` only runs while the sensor's mux channel is selected\n"
+         "- The `Scheduler` sets each sensor's interval from mutex pressure\n"
+         "- Sensors send a periodic heartbeat (every 5000 ms in `main.cpp`)"),
+        ("Start-up", "`bringUpCore()` opens serial at the configured baud rate, brings up I2C and RS485, then "
+         "registers the color and optical sensors before the telemetry transceiver starts."),
+    ], ["ars/README.txt", "ars/main.cpp", "ars/sensor_base.h"]),
+    ("ARS", "Firmware", "Scheduler and Mutex Pressure Review", DR, L2, REVIEW, "eng_sw", [
+        ("Question", f"Does the per-sensor interval back off fast enough when the I2C mutex is contended? {ARS_SRC}"),
+        ("Design", "`SensorBase` starts every task at a 50 ms interval and registers with "
+         "`Scheduler::instance()`. The scheduler is a friend class so it can retune `_taskIntervalMs` per sensor."),
+        ("Review notes", "- Interval floor and ceiling should be documented next to the defaults\n"
+         "- Heartbeat timing is fixed in `main.cpp`; consider moving it into the scheduler"),
+    ], ["ars/scheduler.h"]),
+    ("ARS", "Firmware", "I2C Bus Recovery Spec", SPEC, L3, DRAFT, "lead_ars", [
+        ("Requirement", "A stuck I2C bus must recover without a power cycle. Ars2 lists automatic bus recovery "
+         f"as a framework feature so a single bad read can't lock every sensor. {ARS_SRC}"),
+        ("Current code", "`I2CUtils` owns mux selection behind one global `I2C_Mutex` and counts locks, unlocks "
+         "and wait time. Recovery itself is still a `TODO` at the end of `I2CUtils.cpp`."),
+        ("Open items", "- Implement recovery inside the mutex so no task touches the bus mid-recovery\n"
+         "- Count recoveries in telemetry and decide when repeats mark a sensor offline"),
+    ], ["ars/I2CUtils.h", "ars/I2CUtils.cpp"]),
+    ("ARS", "Sensors & Wiring", "Hardware Config Pipeline Spec", SPEC, L1, RELEASED, "eng_ee", [
+        ("Pipeline", "Pins and constants live in `lib/hardware_cf.json`. A PlatformIO pre-build script, "
+         "`scripts/gen_hw_config.py`, turns it into `include/hw_config.h` (marked AUTO-GENERATED, do not edit). "
+         f"{ARS_SRC}"),
+        ("Current map", "| Signal | Value |\n|---|---|\n| I2C SDA / SCL | GPIO 5 / 6 |\n| Mux address | 0x70 |\n"
+         "| Color sensors | mux 1, 2 |\n| Optical sensors | mux 3, 4 |\n| Encoders | 7, 8, 44 |\n"
+         "| RS485 EN / RX / TX | 4 / 3 / 2 |\n| Baud | 115200 |"),
+        ("Rule", "Change the JSON, never the header: the next build overwrites `hw_config.h`."),
+    ], ["ars/hardware_cf.json", "ars/gen_hw_config.py", "ars/hw_config.h", "ars/platformio.ini"]),
+    ("ARS", "Sensors & Wiring", "Mux Channel Bench Test Report", TR, L2, RELEASED, "lead_ars", [
+        ("Setup", "Seeed XIAO ESP32-S3 with the TCA9548A at 0x70, one sensor per channel as mapped in "
+         f"`hw_config.h`. {ARS_SRC}"),
+        ("What to check", "- Each channel answers only while selected\n- Two sensor tasks never hold the bus at "
+         "once\n- `ScanI2C` debugging output (fixed in the January 29 commit) lists the expected devices"),
+        ("Result", "No bench log is kept in the repository. Firmware history marks the build competition-ready "
+         "on December 9, 2025 and again January 15, 2026."),
+    ], []),
+    ("ARS", "Sensors & Wiring", "Sensor Power Budget Review", DR, L3, REVIEW, "lead_ars", [
+        ("Scope", "Two color sensors (Adafruit TCS34725), two SparkFun OTOS optical sensors and three encoders "
+         f"hang off the XIAO ESP32-S3. {ARS_SRC}"),
+        ("Notes", "- Color sensor gain was adjusted on April 18, 2026\n- Open: measure worst-case current with both "
+         "color sensor LEDs on"),
+    ], ["ars/color_sensor.h"]),
+    ("ARS", "Mechanical", "Tracking Wheel Calibration Report", TR, L1, RELEASED, "lead_ars", [
+        ("Constants", f"Physical constants from `hardware_cf.json`. {ARS_SRC}\n\n| Constant | Value |\n|---|---|\n"
+         "| Wheel to center | 3.056 in |\n| Horizontal wheel to center | 0.832 in |\n| Ticks per inch | "
+         "162.9746617 |"),
+        ("Re-measuring", "Push the robot a measured distance and divide encoder ticks by inches; update "
+         "`t_p_in` in the JSON, never the generated header."),
+    ], []),
+    ("ARS", "Mechanical", "Optical Odometry Offsets Spec", SPEC, L2, DRAFT, "lead_ars", [
+        ("Offsets", f"Mounting offsets for the two OTOS sensors, from robot center. {ARS_SRC}\n\n"
+         "| Sensor | X (in) | Y (in) | Heading |\n|---|---|---|---|\n| OP1 | 3.875 | 4.955 | 0° |\n"
+         "| OP2 | -3.875 | 4.955 | 180° |"),
+        ("Rule", "OP2 is mirrored and faces backwards, so its heading offset is 180°. Offsets were added for OTOS "
+         "on December 9, 2025."),
+    ], ["ars/optical_sensor.h"]),
+    ("ARS", "Mechanical", "Worlds Robot Build Review", DR, L0, RELEASED, "lead_ars", [
+        ("Summary", "CBU Robotics at VEX Worlds with the two competition robots, Chet and Turbo."),
+        ("Gallery", "Team photo and club photo are attached under Files."),
+    ], ["photos/cbu-team.jpg", "photos/cbu-club-2026.jpg"]),
+    ("ARS", "Integration", "Arsenal Public Overview", SPEC, L0, RELEASED, "lead_ars", [
+        ("What it is", "Arsenal is the sensor co-processor on the CBU Robotics VEX U robots. It reads color, "
+         "optical-odometry and encoder sensors and streams them to the V5 Brain over RS485."),
+        ("Versions", "| Version | Code | Firmware |\n|---|---|---|\n| Arsenal V2 | ARS | Ars2, Arduino framework "
+         "on ESP32-S3 |\n| Arsenal 3 | ARC | ESP-IDF rewrite on a custom ESP32-S3 board |"),
+    ], ["photos/cbu-team.jpg"]),
+    ("ARS", "Integration", "RS485 Telemetry ICD", ICD, L2, RELEASED, "eng_sw", [
+        ("Link", f"Half-duplex RS485, 115200 baud, driver enable on GPIO 4. {ARS_SRC}"),
+        ("Packets", "Each sensor posts a `TelemetryPacket` (name, three int32 values, millisecond timestamp) to "
+         "the `TelemetryBus`. `TelemetrySnapshot` keeps the newest packet per sensor (up to 16) and can send all "
+         "of them or one by name, e.g. `DATA(Color1)`."),
+        ("Locking", "`RS485comm::Scoped485` holds the bus mutex for a whole send; lock and wait counts are kept "
+         "for `printStats()`."),
+    ], ["ars/RS485comm.h", "ars/RS485comm.cpp", "ars/TelemetryPacket.h", "ars/TelemetrySnapshot.h"]),
+    ("ARS", "Integration", "V5 Brain Integration ICD", ICD, L1, REVIEW, "eng_ee", [
+        ("Interface", f"Arsenal talks to the V5 Brain over its RS485 smart port. {ARS_SRC}"),
+        ("History", "RX/TX swap fixed February 11, 2026; comms integration on V5 February 18; name-driven "
+         "sensors (no tags) February 21."),
+    ], []),
+    # ---------------- ARC ----------------
+    ("ARC", "Firmware", "RS485 Packet Parser Spec", SPEC, L2, RELEASED, "lead_arc", [
+        ("Frame", f"Binary frames on UART1 at 115200 baud. {ARC_SRC}\n\n| Bytes | Field |\n|---|---|\n"
+         "| 0 | Header (packet type) |\n| 1-2 | Length |\n| 3-6 | Time since last receive (us) |\n"
+         "| 7-10 | Time sent (us) |\n| 11-18 | Sensor IDs |\n| 19+ | Sensor data |\n"
+         "| end | Checksum, then `DEADBEEF` escape sequence |"),
+        ("Headers", "| Type | Binary |\n|---|---|\n| Read | 100000 |\n| Reset start | 111111 |\n"
+         "| Reset continue | 111110 |\n| Reset end | 101010 |\n| Reboot | 010101 |\n| Failure | 000000 |"),
+        ("Parser", "A state machine: `WAITING_FOR_HEADER`, `LENGTH`, `BODY`, `CHECKSUM`, then two escape-sequence "
+         "states. Lengths outside 16-113 bytes are rejected."),
+    ], ["arc/RS485Utils.h", "arc/RS485CommParser.h", "arc/RS485PacketComp.h"]),
+    ("ARC", "Firmware", "Packet Parser Test Cases Report", TR, L1, RELEASED, "lead_arc", [
+        ("Scope", f"ARC test cases were added October 17, 2026. {ARC_SRC}"),
+        ("Results", "- Comm protocol worked over RS485 for multiple packet formats (October 28)\n"
+         "- Failure packets built for every packet type (November 12)"),
+    ], []),
+    ("ARC", "Firmware", "Sensor Reboot Flow Review", DR, L3, DRAFT, "lead_arc", [
+        ("Flow", f"A Reboot header from the V5 restarts sensors; reset start/continue/end packets resend offsets. "
+         f"{ARC_SRC}"),
+        ("Status", "Reboot from the comm protocol completed November 6, 2026."),
+    ], ["arc/SensorOffsetConfig.h"]),
+    ("ARC", "Board & Bench", "I2CBus and Mux Driver Spec", SPEC, L2, REVIEW, "lead_arc", [
+        ("Bus", "ESP-IDF `i2c_master` bus with device handles. `I2CBus` owns the bus, a `SensorRegistry`, and "
+         f"mux channel selection; muxes sit at 0x70 and 0x71. {ARC_SRC}"),
+        ("Locking", "`LockGuard` takes the FreeRTOS mutex in its constructor and gives it back in its destructor, "
+         "only if that instance took it. It cannot be copied."),
+        ("Status", "I2CBus tested with correct readings from the built-in temperature sensors (November 9, 2026)."),
+    ], ["arc/I2CBus.h", "arc/LockGuard.h", "photos/arc-lockguard-code.jpg"]),
+    ("ARC", "Board & Bench", "Three-Temperature Bus Test Report", TR, L3, RELEASED, "lead_arc", [
+        ("Setup", "ARC board on the bench, RS485 to a V5 Brain (CBU 3) running V5PacketSender on port 21 at "
+         f"115200 baud. Three TMP117 sensors at 0x48: IDs 2, 3, 4 on mux channels 3, 4 and 11. {ARC_SRC}"),
+        ("Results", "| Capture | temp1 | temp2 | temp3 | Bad packets |\n|---|---|---|---|---|\n"
+         "| 1 | 27.3984 °C | 28.0234 °C | 26.2969 °C | 0 |\n| 2 | 27.5000 °C | 28.0781 °C | 26.3750 °C | 0 |\n\n"
+         "Turnaround 17 us in both captures; markers and checksum OK. Raw values times 0.0078125 °C give the "
+         "readings exactly."),
+        ("Data", "Readings are transcribed from the two screen photos into the attached CSV."),
+    ], ["photos/arc-rs485-bench.jpg", "photos/arc-rs485-v5-screen.jpg", "arc/three-temperature-bus-test.csv"]),
+    ("ARC", "Board & Bench", "UART Pinout Review", DR, L1, DRAFT, "eng_ee", [
+        ("Pins", f"UART1 to IC10 (ST3485EBDR), Brain connector J2. {ARC_SRC}\n\n| Signal | GPIO | IC10 pin |\n"
+         "|---|---|---|\n| TX (DI) | 17 | 4 |\n| RX (RO) | 18 | 1 |\n| RTS (/RE, DE) | 14 | 2, 3 |"),
+        ("Note", "Pinout needed validation before RS485Comm could be trusted on hardware (November 9 commit)."),
+    ], []),
+    ("ARC", "Mounting", "Temperature Sensor Placement Spec", SPEC, L1, RELEASED, "lead_arc", [
+        ("Placement", f"Three TMP117s, one per mux channel, from `main.cpp`. {ARC_SRC}\n\n| Name | ID | Mux |\n"
+         "|---|---|---|\n| temp1 | 2 | 0x70 ch 3 |\n| temp2 | 3 | 0x70 ch 4 |\n| temp3 | 4 | 0x71 ch 3 (11) |"),
+    ], ["arc/main.cpp"]),
+    ("ARC", "Mounting", "SD Logging Wiring Notes", TR, L2, RELEASED, "lead_arc", [
+        ("State", "SD logging is compiled out until the board's SD wiring is verified: enable it with "
+         f"`-DARC_ENABLE_SD_LOGGING` and the four `ARC_SD_*_GPIO` pins in `platformio.ini`. {ARC_SRC}"),
+    ], ["arc/SdLogger.h", "arc/platformio.ini"]),
+    ("ARC", "Mounting", "Optical Sensor Preconfig Review", DR, L2, REVIEW, "lead_arc", [
+        ("Topic", f"`OpticalPreconfig` holds helpers for the SparkFun OTOS at I2C 0x17. {ARC_SRC}\n\n"
+         "| Register | Contents |\n|---|---|\n| 0x10 | Offsets X, Y, H (6 bytes) |\n| 0x20 | Position |\n"
+         "| 0x26 | Velocity |\n| 0x2C | Acceleration |"),
+    ], ["arc/OpticalPreconfig.h", "photos/arc-sensor-example-code.jpg"]),
+    ("ARC", "Integration", "ARC Public Overview", SPEC, L0, RELEASED, "lead_arc", [
+        ("What it is", "ARC is the embedded software for Arsenal 3: a custom ESP32-S3 board running ESP-IDF in "
+         "C++. It reads I2C sensors through two muxes and answers the V5 Brain over a binary RS485 protocol."),
+        ("Architecture", "The system architecture PDF and the software diagram are attached under Files."),
+    ], ["arc/ARC_Architecture.pdf", "arc/ARC-Software-Architecture.png"]),
+    ("ARC", "Integration", "ARC to V5 Brain RS485 ICD", ICD, L2, RELEASED, "lead_arc", [
+        ("Link", f"UART1, 115200 baud, 8N1, no flow control; RS485 driver enable on GPIO 14. {ARC_SRC}"),
+        ("Exchange", "The V5 sends a Read packet; ARC replies with time since last receive, time sent, eight "
+         "bytes of sensor IDs, the sensor data, a checksum and the `DEADBEEF` marker."),
+    ], ["arc/ARC-Software-Architecture.puml"]),
+    ("ARC", "Integration", "Sensor Offset Packet ICD", ICD, L3, REVIEW, "lead_arc", [
+        ("Offsets", "The first packet from the V5 can set sensor offsets (October 19, 2026). Offsets are always "
+         f"appendable: up to three Vec3 offsets per sensor, written in custom register formats. {ARC_SRC}"),
+    ], ["arc/SensorUtils.h"]),
 ]
 
-CHANGE_NOTES = ["Initial draft", "Incorporated review comments", "Updated margins after test"]
+CHANGE_NOTES = ["Initial draft", "Incorporated review comments", "Updated from latest commits"]
 
 
-def body_for(title, section, revision):
-    return (
-        f"# {title}\n\n"
-        f"Owning section: **{section}**. Revision {revision}. Fictional content for demonstration only.\n\n"
-        "## Scope\n\n"
-        "- Purpose and boundaries of this document\n"
-        "- Interfaces touched, listed in the table below\n\n"
-        "## Parameters\n\n"
-        "| Parameter | Value | Margin |\n"
-        "|---|---|---|\n"
-        f"| Nominal | {10 * revision} | {5 + revision}% |\n"
-        f"| Limit | {12 * revision} | {2 + revision}% |\n\n"
-        "## Notes\n\n"
-        f"Values change between revisions so that revision history shows a visible difference (r{revision}).\n"
-    )
+def body_for(title, sections, revision, revisions):
+    """Markdown for one revision. Earlier revisions carry the first sections only."""
+    keep = max(1, round(len(sections) * revision / revisions))
+    parts = [f"# {title}"] + [f"## {heading}\n\n{text}" for heading, text in sections[:keep]]
+    if revision < revisions:
+        parts.append(f"_Draft r{revision}: more sections follow in later revisions._")
+    return "\n\n".join(parts) + "\n"

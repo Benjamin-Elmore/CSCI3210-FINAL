@@ -1,0 +1,50 @@
+{
+    "baudrate": 115200,
+
+    "i2c": {
+        "sda": 5,
+        "scl": 6,
+        "mux_address": 112
+    },
+
+    "s_cs": {
+        "csc1": 1,
+        "csc2": 2
+    },
+
+    "s_op": {
+        "opc1": 3,
+        "opc2": 4,
+
+        "op1_off_x": 3.875,
+        "op1_off_y": 4.955,
+        "op1_off_h": 0,
+
+        "op2_off_x": -3.875,
+        "op2_off_y": 4.955,
+        "op2_off_h": 180
+    },
+
+    "en_chip": {
+        "enclk": 9,
+        "encs": 43
+    },
+
+    "s_en": {
+        "enc1": 7,
+        "enc2": 8,
+        "enc3": 44
+    },
+
+    "phy": {
+        "wh_dist_center": 3.056,
+        "hor_dist_center": 0.832,
+        "t_p_in": 162.9746617
+    },
+
+    "comm": {
+        "en_pin": 4,
+        "rx_pin": 3,
+        "tx_pin": 2
+    }
+}

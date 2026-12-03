@@ -54,7 +54,7 @@ export default function Users() {
     }
   }
 
-  // Group team checkboxes by project code ("WRN-SW" -> "WRN").
+  // Group team checkboxes by project code ("ARS-SW" -> "ARS").
   const byProject = new Map<string, { id: number; name: string }[]>();
   for (const team of teams.data ?? []) {
     const code = team.name.split('-')[0] ?? team.name;

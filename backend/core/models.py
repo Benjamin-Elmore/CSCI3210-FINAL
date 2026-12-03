@@ -5,6 +5,7 @@ from django.core.validators import RegexValidator
 from django.db import models, transaction
 from django.db.models import Q
 
+from core.files import storage_name
 from core.markdown import render_markdown
 
 
@@ -216,6 +217,33 @@ class Revision(models.Model):
 
     def __str__(self):
         return f"{self.document.number} r{self.number}"
+
+
+class Attachment(models.Model):
+    """A file in a document's file list. Inherits the document's access rule; not versioned."""
+
+    class Kind(models.TextChoices):
+        IMAGE = "image", "Image"
+        PDF = "pdf", "PDF"
+        TEXT = "text", "Text"
+        CSV = "csv", "CSV"
+
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name="attachments")
+    file = models.FileField(upload_to=storage_name, max_length=200)
+    name = models.CharField(max_length=120)
+    kind = models.CharField(max_length=5, choices=Kind.choices)
+    content_type = models.CharField(max_length=60)
+    size = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="attachments")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["document", "name"], name="unique_attachment_name")]
+
+    def __str__(self):
+        return f"{self.document.number} / {self.name}"
 
 
 class AppendOnlyError(Exception):

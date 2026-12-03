@@ -85,6 +85,11 @@ WHITENOISE_USE_FINDERS = True
 # Vite names built assets app-<hash>.js; those can be cached forever.
 WHITENOISE_IMMUTABLE_FILE_TEST = r"^assets/.+-[A-Za-z0-9_-]{8,}\.\w+$"
 
+# Uploaded document files. Never served from a public URL: core.file_views streams each one
+# only after the access policy allows it. Production should point this at a persistent disk.
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
