@@ -5,7 +5,9 @@ import Banner from '../components/Banner';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Loading from '../components/Loading';
 import SafeHtml from '../components/SafeHtml';
+import { useToast } from '../components/Toast';
 import { useLoad } from '../useLoad';
+import { usePageTitle } from '../usePageTitle';
 import NotFound from './NotFound';
 
 export default function History() {
@@ -17,6 +19,8 @@ export default function History() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const notify = useToast();
+  usePageTitle(doc.data ? `${doc.data.number} history` : null);
 
   if (doc.loading || list.loading) return <Loading label="Loading history" />;
   if (doc.error?.status === 404 || list.error?.status === 404) return <NotFound />;
@@ -32,7 +36,8 @@ export default function History() {
     setBusy(true);
     setError('');
     try {
-      await api.restoreRevision(id, rev.number);
+      const restored = await api.restoreRevision(id, rev.number);
+      notify(`Restored revision ${rev.number} as revision ${restored.revision_count}.`);
       navigate(`/documents/${id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Restore failed.');

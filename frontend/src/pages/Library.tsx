@@ -1,24 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { DOC_TYPES, LEVELS, STATUSES, api, formatDate } from '../api';
 import Loading from '../components/Loading';
 import { useLoad } from '../useLoad';
+import { usePageTitle } from '../usePageTitle';
 
 const FILTERS = ['project', 'section', 'level', 'type', 'status'] as const;
 
-function notice(state: unknown): string {
-  return typeof state === 'object' && state !== null && 'notice' in state && typeof state.notice === 'string'
-    ? state.notice
-    : '';
-}
-
 export default function Library() {
   const [params, setParams] = useSearchParams();
-  const location = useLocation();
   const query = params.toString();
   const docs = useLoad(() => api.documents(params), query);
   const projects = useLoad(() => api.projects(), 'projects');
   const [search, setSearch] = useState(params.get('q') ?? '');
+  usePageTitle('Library');
 
   const filtered = FILTERS.some((f) => params.get(f)) || Boolean(params.get('q'));
   const project = params.get('project') ?? '';
@@ -47,7 +42,6 @@ export default function Library() {
     <section className="section section--num" aria-labelledby="library-title">
       <h1 id="library-title" className="section__title"><span aria-hidden="true">01 / </span>Library</h1>
       <p className="section__lede">Documents you are cleared for and read into. Search covers title, number and body.</p>
-      {notice(location.state) && <p className="alert alert--ok" role="status">{notice(location.state)}</p>}
 
       <div className="toolbar">
         <form className="search" role="search" onSubmit={submitSearch}>
@@ -111,7 +105,8 @@ export default function Library() {
           <>
             <p className="meta">{docs.data.length} document{docs.data.length === 1 ? '' : 's'}</p>
             <div className="table-wrap">
-              <table className="doc-table">
+              <table className="doc-table stack-table">
+                <caption className="visually-hidden">Documents</caption>
                 <thead>
                   <tr>
                     <th scope="col">Number</th><th scope="col">Title</th><th scope="col">Section</th>
@@ -121,13 +116,13 @@ export default function Library() {
                 <tbody>
                   {docs.data.map((d) => (
                     <tr key={d.id}>
-                      <td className="mono">{d.number}</td>
-                      <td><Link to={`/documents/${d.id}`}>{d.title}</Link></td>
-                      <td>{d.project} / {d.section}</td>
-                      <td><span className={`level level--l${d.classification}`}>{d.classification_label}</span></td>
-                      <td>{d.doc_type_label}</td>
-                      <td>{d.status_label}</td>
-                      <td className="mono">{formatDate(d.updated_at)}</td>
+                      <td className="mono" data-label="Number">{d.number}</td>
+                      <td data-label="Title"><Link to={`/documents/${d.id}`}>{d.title}</Link></td>
+                      <td data-label="Section">{d.project} / {d.section}</td>
+                      <td data-label="Level"><span className={`level level--l${d.classification}`}>{d.classification_label}</span></td>
+                      <td data-label="Type">{d.doc_type_label}</td>
+                      <td data-label="Status">{d.status_label}</td>
+                      <td className="mono" data-label="Updated">{formatDate(d.updated_at)}</td>
                     </tr>
                   ))}
                 </tbody>

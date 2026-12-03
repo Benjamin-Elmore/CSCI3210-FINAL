@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth';
 import Field, { describedBy } from '../components/Field';
+import { useToast } from '../components/Toast';
+import { usePageTitle } from '../usePageTitle';
 
 const BIO_MAX = 500;
 
@@ -12,27 +14,29 @@ function date(value: string | null): string {
 export default function Profile() {
   const { user, setUser } = useAuth();
   const [bio, setBio] = useState(user?.bio ?? '');
-  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const notify = useToast();
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  usePageTitle('Profile');
   if (!user) return null;
 
   async function save(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setStatus(null);
+    setError('');
     try {
       const me = await api.updateBio(bio);
       setUser(me);
       setBio(me.bio);
-      setStatus({ kind: 'ok', text: 'Bio saved.' });
+      notify('Bio saved.');
     } catch (err) {
-      setStatus({ kind: 'error', text: err instanceof ApiError ? (err.fields.bio?.join(' ') ?? err.message) : 'Save failed.' });
+      setError(err instanceof ApiError ? (err.fields.bio?.join(' ') ?? err.message) : 'Save failed.');
     } finally {
       setBusy(false);
     }
   }
 
-  const bioErrors = status?.kind === 'error' ? [status.text] : undefined;
+  const bioErrors = error ? [error] : undefined;
 
   return (
     <section className="section section--num" aria-labelledby="profile-title">
@@ -68,7 +72,6 @@ export default function Profile() {
             aria-invalid={Boolean(bioErrors)} aria-describedby={describedBy('bio', bioErrors, true)}
             onChange={(e) => setBio(e.target.value)} />
         </Field>
-        {status?.kind === 'ok' && <p className="alert alert--ok" role="status">{status.text}</p>}
         <button className="button" type="submit" disabled={busy || bio === user.bio}>{busy ? 'Saving…' : 'Save bio'}</button>
       </form>
     </section>

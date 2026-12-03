@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../auth';
+import { useToast } from './Toast';
 
 export default function Header() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const notify = useToast();
   const [error, setError] = useState('');
 
   async function signOut() {
     setError('');
     try {
       await logout();
+      notify('Signed out.');
       navigate('/login');
     } catch {
       setError('Sign-out failed. Try again.');

@@ -3,18 +3,22 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { ApiError, api, type FieldErrors } from '../api';
 import { useAuth } from '../auth';
 import Field, { describedBy } from '../components/Field';
+import { useToast } from '../components/Toast';
+import { usePageTitle } from '../usePageTitle';
 
 const USERNAME = /^[A-Za-z0-9_.-]{3,30}$/;
 
 export default function Register() {
   const { user, setUser } = useAuth();
   const navigate = useNavigate();
+  const notify = useToast();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  usePageTitle('Create account');
 
   if (user) return <Navigate to="/" replace />;
 
@@ -34,7 +38,9 @@ export default function Register() {
     if (Object.keys(found).length) return;
     setBusy(true);
     try {
-      setUser(await api.register(username, password));
+      const me = await api.register(username, password);
+      setUser(me);
+      notify(`Account created. Welcome, ${me.username}.`);
       navigate('/profile', { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {

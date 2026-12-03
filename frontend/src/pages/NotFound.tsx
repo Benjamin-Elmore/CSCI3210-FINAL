@@ -1,6 +1,8 @@
 import { Link } from 'react-router';
+import { usePageTitle } from '../usePageTitle';
 
 export default function NotFound() {
+  usePageTitle('Not found');
   return (
     <div className="page-header">
       <p><Link className="back-link" to="/">← Library</Link></p>

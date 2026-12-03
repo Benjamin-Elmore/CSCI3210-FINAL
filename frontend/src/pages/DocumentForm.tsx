@@ -7,6 +7,8 @@ import {
 import { useAuth } from '../auth';
 import Field, { describedBy } from '../components/Field';
 import Loading from '../components/Loading';
+import { useToast } from '../components/Toast';
+import { usePageTitle } from '../usePageTitle';
 import NotFound from './NotFound';
 
 interface Draft {
@@ -41,6 +43,8 @@ export default function DocumentForm() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const notify = useToast();
+  usePageTitle(editing ? (doc ? `Edit ${doc.number}` : 'Edit document') : 'New document');
 
   useEffect(() => {
     let current = true;
@@ -105,6 +109,7 @@ export default function DocumentForm() {
     setBusy(true);
     try {
       const saved = editing ? await api.updateDocument(id, input) : await api.createDocument(input);
+      notify(editing ? `Saved revision ${saved.revision_count} of ${saved.number}.` : `Created ${saved.number}.`);
       navigate(`/documents/${saved.id}`);
     } catch (err) {
       if (err instanceof ApiError) {

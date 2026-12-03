@@ -3,6 +3,8 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth';
 import Field from '../components/Field';
+import { useToast } from '../components/Toast';
+import { usePageTitle } from '../usePageTitle';
 
 function returnPath(state: unknown): string {
   if (typeof state === 'object' && state !== null && 'from' in state && typeof state.from === 'string') {
@@ -15,10 +17,12 @@ export default function Login() {
   const { user, setUser } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const notify = useToast();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  usePageTitle('Sign in');
 
   if (user) return <Navigate to={returnPath(location.state)} replace />;
 
@@ -27,7 +31,9 @@ export default function Login() {
     setBusy(true);
     setError('');
     try {
-      setUser(await api.login(username.trim(), password));
+      const me = await api.login(username.trim(), password);
+      setUser(me);
+      notify(`Signed in as ${me.username}.`);
       navigate(returnPath(location.state), { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Sign-in failed.');

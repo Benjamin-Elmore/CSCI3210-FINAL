@@ -5,7 +5,9 @@ import { useAuth } from '../auth';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Field from '../components/Field';
 import Loading from '../components/Loading';
+import { useToast } from '../components/Toast';
 import { useLoad } from '../useLoad';
+import { usePageTitle } from '../usePageTitle';
 
 interface Draft {
   role: Role;
@@ -21,7 +23,8 @@ export default function Users() {
   const [draft, setDraft] = useState<Draft>({ role: 'engineer', clearance: 0, teams: [] });
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState('');
-  const [notice, setNotice] = useState('');
+  const notify = useToast();
+  usePageTitle('Users');
 
   if (!user) return null;
 
@@ -41,7 +44,7 @@ export default function Users() {
     setDialogError('');
     try {
       const saved = await api.updateUser(editing.id, draft);
-      setNotice(`Saved ${saved.username}: ${saved.role_label}, ${saved.clearance_label}.`);
+      notify(`Saved ${saved.username}: ${saved.role_label}, ${saved.clearance_label}.`);
       setEditing(null);
       users.reload();
     } catch (err) {
@@ -65,7 +68,6 @@ export default function Users() {
         Set each person's role, clearance and teams. Read-ins are managed on the <Link to="/read-ins">Read-ins</Link> page.
         You cannot change your own account.
       </p>
-      {notice && <p className="alert alert--ok" role="status">{notice}</p>}
 
       <div aria-live="polite">
         {users.loading ? <Loading label="Loading users" /> : users.error ? (

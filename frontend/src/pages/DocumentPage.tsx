@@ -5,7 +5,9 @@ import Banner from '../components/Banner';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Loading from '../components/Loading';
 import SafeHtml from '../components/SafeHtml';
+import { useToast } from '../components/Toast';
 import { useLoad } from '../useLoad';
+import { usePageTitle } from '../usePageTitle';
 import NotFound from './NotFound';
 
 export default function DocumentPage() {
@@ -15,6 +17,8 @@ export default function DocumentPage() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const notify = useToast();
+  usePageTitle(doc ? doc.number : error ? 'Not found' : null);
 
   if (loading) return <Loading label="Loading document" />;
   if (error?.status === 404) return <NotFound />;
@@ -25,7 +29,8 @@ export default function DocumentPage() {
     setActionError('');
     try {
       await api.archiveDocument(id);
-      navigate('/', { state: { notice: `${doc?.number ?? 'Document'} archived.` } });
+      notify(`${doc?.number ?? 'Document'} archived.`);
+      navigate('/');
     } catch (err) {
       setActionError(err instanceof ApiError ? err.message : 'Archive failed.');
       setConfirming(false);

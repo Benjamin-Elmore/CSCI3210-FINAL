@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { api, auditExportUrl, formatDate } from '../api';
 import Loading from '../components/Loading';
 import { useLoad } from '../useLoad';
+import { usePageTitle } from '../usePageTitle';
 
 const FILTERS = ['actor', 'action', 'allowed', 'from', 'to'] as const;
 
@@ -11,6 +12,7 @@ export default function Audit() {
   const query = params.toString();
   const log = useLoad(() => api.audit(params), query);
   const [actor, setActor] = useState(params.get('actor') ?? '');
+  usePageTitle('Audit log');
 
   const filtered = FILTERS.some((f) => params.get(f));
   const page = log.data?.page ?? 1;

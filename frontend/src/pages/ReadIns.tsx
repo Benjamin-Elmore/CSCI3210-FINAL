@@ -5,7 +5,9 @@ import { useAuth } from '../auth';
 import ConfirmDialog from '../components/ConfirmDialog';
 import Field, { describedBy } from '../components/Field';
 import Loading from '../components/Loading';
+import { useToast } from '../components/Toast';
 import { useLoad } from '../useLoad';
+import { usePageTitle } from '../usePageTitle';
 
 type Pending = { action: ReadInAction; item: ReadIn } | null;
 
@@ -59,7 +61,8 @@ export default function ReadIns() {
   const [project, setProject] = useState(ledProjects[0]?.project_code ?? '');
   const [requestErrors, setRequestErrors] = useState<FieldErrors>({});
   const [requestBusy, setRequestBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  const notify = useToast();
+  usePageTitle('Read-ins');
   const [error, setError] = useState('');
 
   const [pending, setPending] = useState<Pending>(null);
@@ -73,11 +76,10 @@ export default function ReadIns() {
     event.preventDefault();
     setRequestBusy(true);
     setRequestErrors({});
-    setNotice('');
     setError('');
     try {
       const created = await api.requestReadIn(person.trim(), project);
-      setNotice(`Requested a ${created.project} read-in for ${created.user}. A Security Officer will review it.`);
+      notify(`Requested a ${created.project} read-in for ${created.user}. A Security Officer will review it.`);
       setPerson('');
       list.reload();
     } catch (err) {
@@ -106,7 +108,7 @@ export default function ReadIns() {
     try {
       const updated = await api.updateReadIn(item.id, action, action === 'revoke' ? undefined : endOfDay(expiry));
       const verb = { approve: 'Approved', set_expiry: 'Updated the expiry of', revoke: 'Revoked' }[action];
-      setNotice(`${verb} ${updated.user}'s ${updated.project} read-in.`);
+      notify(`${verb} ${updated.user}'s ${updated.project} read-in.`);
       setError('');
       setPending(null);
       list.reload();
@@ -133,7 +135,6 @@ export default function ReadIns() {
           ? 'Approve or deny requests from Project Leads, set expiry dates and revoke access. You cannot act on your own read-ins.'
           : 'Request read-ins to the projects you lead. A Security Officer approves or denies each request.'}
       </p>
-      {notice && <p className="alert alert--ok" role="status">{notice}</p>}
       {error && <p className="alert alert--error" role="alert">{error}</p>}
 
       {isLead && (
@@ -201,9 +202,9 @@ export default function ReadIns() {
                     <td data-label="Status">
                       <span className={`state state--${r.expired ? 'expired' : r.status}`}>{r.expired ? 'Expired' : r.status_label}</span>
                     </td>
-                    <td data-label="Requested">{r.requested_by}<br /><span className="meta mono">{formatDate(r.created_at)}</span></td>
+                    <td data-label="Requested"><span>{r.requested_by}<br /><span className="meta mono">{formatDate(r.created_at)}</span></span></td>
                     <td data-label="Approved">
-                      {r.approved_by ? <>{r.approved_by}<br /><span className="meta mono">{r.approved_at && formatDate(r.approved_at)}</span></> : '—'}
+                      {r.approved_by ? <span>{r.approved_by}<br /><span className="meta mono">{r.approved_at && formatDate(r.approved_at)}</span></span> : '—'}
                     </td>
                     <td data-label="Expires" className="mono">
                       {r.status === 'revoked' ? `Revoked ${r.revoked_at ? formatDate(r.revoked_at) : ''}` : r.expires_at ? formatDate(r.expires_at) : 'No expiry'}
@@ -255,10 +256,10 @@ export default function ReadIns() {
         onCancel={() => setPending(null)}
       >
         {pending && pending.action !== 'revoke' && (
-          <Field id="ri-expiry" label="Expires (optional)" hint="Blank means no expiry.">
+          <div className="form form--dialog"><Field id="ri-expiry" label="Expires (optional)" hint="Blank means no expiry.">
             <input id="ri-expiry" type="date" min={today()} value={expiry} aria-describedby="ri-expiry-hint"
               onChange={(e) => setExpiry(e.target.value)} />
-          </Field>
+          </Field></div>
         )}
       </ConfirmDialog>
     </section>
