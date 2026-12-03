@@ -1,6 +1,7 @@
 from datetime import timedelta
 from types import SimpleNamespace
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
@@ -105,6 +106,25 @@ class LoginLogoutTests(AuthTestCase):
     def test_login_is_throttled_to_five_a_minute(self):
         codes = [self.post("/api/auth/login/", {"username": "eng", "password": "nope"}).status_code for _ in range(6)]
         self.assertEqual(codes, [400] * 5 + [429])
+
+    def test_a_forged_forwarded_for_header_does_not_reset_the_limit(self):
+        codes = [
+            self.client.post(
+                "/api/auth/login/", {"username": "eng", "password": "nope"}, content_type="application/json",
+                HTTP_X_FORWARDED_FOR=f"10.0.0.{i}",
+            ).status_code
+            for i in range(6)
+        ]
+        self.assertEqual(codes[-1], 429)
+
+    def test_audit_ip_is_the_last_proxy_hop_when_one_proxy_is_trusted(self):
+        rf = dict(REST_FRAMEWORK={**settings.REST_FRAMEWORK, "NUM_PROXIES": 1})
+        with override_settings(**rf):
+            self.client.post(
+                "/api/auth/login/", {"username": "eng", "password": "nope"}, content_type="application/json",
+                HTTP_X_FORWARDED_FOR="1.2.3.4, 203.0.113.9",
+            )
+        self.assertEqual(AuditLog.objects.get(action="auth.login").ip, "203.0.113.9")
 
     def test_logout_flushes_session_and_clears_cookie(self):
         self.post("/api/auth/login/", {"username": "eng", "password": GOOD_PASSWORD})

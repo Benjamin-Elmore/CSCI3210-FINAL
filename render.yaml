@@ -18,6 +18,9 @@ services:
         value: "0"
       - key: DJANGO_SECRET_KEY
         generateValue: true
+      # Render's proxy appends the client address to X-Forwarded-For; trust exactly that one hop.
+      - key: DJANGO_NUM_PROXIES
+        value: "1"
       # One strong password shared by the six demo accounts on the live site (the README ones only work locally).
       - key: SEED_PASSWORD
         sync: false

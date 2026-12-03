@@ -97,14 +97,17 @@ def filtered_audit(params):
         else:
             qs = qs.filter(allowed=allowed == "true")
     tz = timezone.get_current_timezone()
+    first = last = None
     if since := params.get("from", ""):
-        day = parse_day(since, "from", errors)
-        if day:
-            qs = qs.filter(created_at__gte=datetime.combine(day, time.min, tz))
+        first = parse_day(since, "from", errors)
+        if first:
+            qs = qs.filter(created_at__gte=datetime.combine(first, time.min, tz))
     if until := params.get("to", ""):
-        day = parse_day(until, "to", errors)
-        if day:
-            qs = qs.filter(created_at__lt=datetime.combine(day + timedelta(days=1), time.min, tz))
+        last = parse_day(until, "to", errors)
+        if last:
+            qs = qs.filter(created_at__lt=datetime.combine(last + timedelta(days=1), time.min, tz))
+    if first and last and first > last:
+        errors["to"] = ["'To' must be on or after 'From'."]
     return qs, errors
 
 

@@ -1,9 +1,10 @@
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import RegexValidator, validate_ipv46_address
 from django.db import models, transaction
 from django.db.models import Q
+from rest_framework.settings import api_settings
 
 from core.files import storage_name
 from core.markdown import render_markdown
@@ -296,5 +297,19 @@ class AuditLog(models.Model):
             target_type=target._meta.object_name if target is not None else target_type,
             target_id=str(target.pk) if target is not None else str(target_id),
             allowed=allowed,
-            ip=request.META.get("REMOTE_ADDR") if request is not None else None,
+            ip=client_ip(request) if request is not None else None,
         )
+
+
+def client_ip(request):
+    """The client's address, by the same trusted-proxy rule (NUM_PROXIES) the sign-in rate limit uses."""
+    meta = request.META
+    ip = meta.get("REMOTE_ADDR")
+    hops = [hop.strip() for hop in meta.get("HTTP_X_FORWARDED_FOR", "").split(",") if hop.strip()]
+    if api_settings.NUM_PROXIES and hops:
+        ip = hops[-min(api_settings.NUM_PROXIES, len(hops))]
+    try:
+        validate_ipv46_address(ip)
+    except ValidationError:
+        return None
+    return ip

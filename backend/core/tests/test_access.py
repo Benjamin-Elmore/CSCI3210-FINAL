@@ -219,7 +219,7 @@ class AuditLogTests(DemoWorldTestCase):
         dated = self.get("officer", f"/api/admin/audit/?from={today}&to={today}&actor=eng_sw").json()
         self.assertEqual(dated["count"], 2)
         self.assertEqual(self.get("officer", "/api/admin/audit/?from=2000-01-01&to=2000-01-02").json()["count"], 0)
-        for bad in ("allowed=maybe", "from=12/01/2026", "page=0"):
+        for bad in ("allowed=maybe", "from=12/01/2026", "page=0", "from=2026-12-02&to=2026-12-01"):
             with self.subTest(bad=bad):
                 self.assertEqual(self.get("officer", f"/api/admin/audit/?{bad}").status_code, 400)
 

@@ -54,9 +54,9 @@ No virtual environment to activate: `scripts/run.mjs` finds `.venv` on Windows, 
 | 5 | Profile: role, clearance, active read-ins, editable bio | Profile page, `/api/me/` |
 | 6 | Create a document in Markdown (cleaned server-side); add files on its page | New document, `POST /api/documents/` |
 | 7 | Library of the documents you may see, with an empty state | Library page, `GET /api/documents/` |
-| 8 | Edit a document; every save is a new revision with a change note | Edit page, `PATCH /api/documents/<id>/` |
+| 8 | Edit a document; every save keeps a new revision of its text, with a change note | Edit page, `PATCH /api/documents/<id>/` |
 | 9 | Archive a document (confirm dialog; permanent) | Document page, `DELETE /api/documents/<id>/` |
-| 10 | Revision history: read any old revision and restore it | History page, `/api/documents/<id>/revisions/` |
+| 10 | Revision history: read any earlier version of the text and restore it | History page, `/api/documents/<id>/revisions/` |
 | 11 | Filter by project and section | Library filters |
 | 12 | Filter by classification, type and status | Library filters |
 | 13 | Keyword search over titles, document numbers and text | Library search box, `?q=` |

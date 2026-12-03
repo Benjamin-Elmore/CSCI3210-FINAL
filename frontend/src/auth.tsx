@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, type Me } from './api';
+import { api, onSignedOut, type Me } from './api';
 
 interface AuthState {
   user: Me | null;
@@ -22,6 +22,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch(() => { if (!cancelled) setUser(null); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    onSignedOut(() => setUser(null));
+    return () => onSignedOut(null);
   }, []);
 
   const logout = useCallback(async () => {

@@ -72,14 +72,15 @@ export default function Audit() {
             <option value="false">Denied</option>
           </select>
         </div>
-        <div className={fieldError('from') ? 'field field--error' : 'field'}>
-          <label htmlFor="a-from">From</label>
-          <input id="a-from" type="date" value={params.get('from') ?? ''} onChange={(e) => setFilter('from', e.target.value)} />
-        </div>
-        <div className={fieldError('to') ? 'field field--error' : 'field'}>
-          <label htmlFor="a-to">To</label>
-          <input id="a-to" type="date" value={params.get('to') ?? ''} onChange={(e) => setFilter('to', e.target.value)} />
-        </div>
+        {(['from', 'to'] as const).map((name) => (
+          <div key={name} className={fieldError(name) ? 'field field--error' : 'field'}>
+            <label htmlFor={`a-${name}`}>{name === 'from' ? 'From' : 'To'}</label>
+            <input id={`a-${name}`} type="date" value={params.get(name) ?? ''} onChange={(e) => setFilter(name, e.target.value)}
+              aria-invalid={fieldError(name) ? true : undefined}
+              aria-describedby={fieldError(name) ? `a-${name}-error` : undefined} />
+            {fieldError(name) && <p className="field__error" id={`a-${name}-error`}>{fieldError(name)}</p>}
+          </div>
+        ))}
         {filtered && <button className="button button--quiet" type="button" onClick={clearAll}>Clear filters</button>}
       </fieldset>
 

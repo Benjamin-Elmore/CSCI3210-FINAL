@@ -236,9 +236,30 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+// Plain-words fallback when the server sent no message of its own.
+function statusMessage(status: number): string {
+  if (status >= 500) return 'The server hit a problem. Try again in a moment.';
+  if (status === 403) return "You don't have access to this.";
+  if (status === 404) return 'Not found. It may have been archived, or you may not have access.';
+  return 'Something went wrong. Try again.';
+}
+
+// DRF's answer when the session cookie has expired or is gone.
+const NOT_SIGNED_IN = 'Authentication credentials were not provided.';
+let signedOutHandler: (() => void) | null = null;
+
+/** AuthProvider registers this so an expired session signs the user out everywhere. */
+export function onSignedOut(handler: (() => void) | null) {
+  signedOutHandler = handler;
+}
+
 function toError(status: number, body: unknown): ApiError {
   if (status === 429) return new ApiError(status, 'Too many attempts. Wait a minute and try again.');
-  if (!isRecord(body)) return new ApiError(status, `Request failed (${status}).`);
+  if (status === 403 && isRecord(body) && body.detail === NOT_SIGNED_IN) {
+    signedOutHandler?.();
+    return new ApiError(status, 'Your session ended. Sign in again.');
+  }
+  if (!isRecord(body)) return new ApiError(status, statusMessage(status));
   const fields: FieldErrors = {};
   let message = typeof body.detail === 'string' ? body.detail : '';
   for (const [key, value] of Object.entries(body)) {
@@ -247,7 +268,7 @@ function toError(status: number, body: unknown): ApiError {
     if (key === 'non_field_errors') message = list.join(' ');
     else if (list.length) fields[key] = list;
   }
-  if (!message) message = Object.keys(fields).length ? 'Check the highlighted fields.' : `Request failed (${status}).`;
+  if (!message) message = Object.keys(fields).length ? 'Check the highlighted fields.' : statusMessage(status);
   return new ApiError(status, message, fields);
 }
 
@@ -317,7 +338,7 @@ export const api = {
     request<null>('DELETE', `documents/${encodeURIComponent(id)}/files/${fileId}/`),
   fileText: async (id: string, fileId: string): Promise<string> => {
     const response = await fetch(fileContentUrl(id, fileId), { credentials: 'same-origin' });
-    if (!response.ok) throw new ApiError(response.status, `Could not load the file (${response.status}).`);
+    if (!response.ok) throw new ApiError(response.status, `Could not load the file. ${statusMessage(response.status)}`);
     return response.text();
   },
   readIns: (status: string) => request<ReadIn[]>('GET', `read-ins/${status ? `?status=${encodeURIComponent(status)}` : ''}`),

@@ -101,6 +101,9 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_THROTTLE_RATES": {"auth": "5/min"},
+    # How many proxies in front of the app append to X-Forwarded-For. 0 = use the socket address. Without
+    # this DRF keys the sign-in limit on the whole header, which the client can change to dodge the limit.
+    "NUM_PROXIES": int(os.environ.get("DJANGO_NUM_PROXIES", "0")),
 }
 
 # Session cookie: HttpOnly (Django default), SameSite=Lax. The CSRF cookie stays readable by JS

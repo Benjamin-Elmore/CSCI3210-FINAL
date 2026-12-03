@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, api } from '../api';
 import { useAuth } from '../auth';
 import Field, { describedBy } from '../components/Field';
@@ -18,6 +18,10 @@ export default function Profile() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   usePageTitle('Profile');
+  // Role, clearance, teams and read-ins can change while this tab is open (the Security Officer edits them).
+  useEffect(() => {
+    api.me().then(setUser).catch(() => {});
+  }, [setUser]);
   if (!user) return null;
 
   async function save(event: FormEvent) {
