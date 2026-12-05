@@ -309,6 +309,79 @@ DOCUMENTS = [
         ("Review notes", "- A skipped sensor should still answer the V5 with an error code, not silence\n"
          "- temp3 is on the second mux (0x71, channel 3, logical 11); confirm that numbering in the ICD"),
     ], ["arc/main.cpp"]),
+    # ---------------- Added: a second set, one per level per project, in the sections the first set skipped -------
+    ("ARS", "Mechanical", "Optical Sensor Mounting Positions", SPEC, L0, RELEASED, "lead_ars", [
+        ("Purpose", "Where the two optical-odometry (OTOS) sensors sit on the robot, measured from the tracking "
+         f"centre in inches, with heading in degrees. {ARS_SRC}"),
+        ("Offsets", "From the pin map `hardware_cf.json`:\n\n"
+         "```json\n\"s_op\": {\n    \"opc1\": 3,\n    \"opc2\": 4,\n\n"
+         "    \"op1_off_x\": 3.875,\n    \"op1_off_y\": 4.955,\n    \"op1_off_h\": 0,\n\n"
+         "    \"op2_off_x\": -3.875,\n    \"op2_off_y\": 4.955,\n    \"op2_off_h\": 180\n},\n```"),
+        ("Reading it", "The sensors are mirrored left and right of centre, 4.955 in forward, and the second one "
+         "faces backwards (180°). `opc1` and `opc2` are their mux channels."),
+    ], ["ars/hardware_cf.json"]),
+    ("ARS", "Integration", "Telemetry Packet Format", ICD, L1, RELEASED, "eng_sw", [
+        ("Packet", "Every sensor reading travels as one `TelemetryPacket`: the sensor's name, three signed "
+         f"values and a millisecond timestamp. {ARS_SRC}\n\n```cpp\nstruct TelemetryPacket\n{{\n"
+         "    const char* name;   // sensor instance name from INIT, e.g. \"CS1\"\n    int32_t a;\n    int32_t b;\n"
+         "    int32_t c;\n    uint32_t ms;        // timestamp\n}};\n```"),
+        ("Field meaning", "| Sensor | a | b | c |\n|---|---|---|---|\n| Color | red | green | blue |\n"
+         "| Optical | x × 100 | y × 100 | heading |"),
+    ], ["ars/TelemetryPacket.h"]),
+    ("ARS", "Mechanical", "Optical Sensor Setup Procedure", SPEC, L2, REVIEW, "lead_ars", [
+        ("Order", "At start-up each OTOS gets its mounting offset, then calibrates its IMU, then zeroes "
+         f"tracking. The robot must be still while this runs. {ARS_SRC}"),
+        ("Code", "```cpp\noffset.x = off_x;\noffset.y = off_y;\noffset.h = off_h;\n\notos.setOffset(offset);\n"
+         "otos.calibrateImu();\notos.resetTracking();\n\ninitialized = true;\nI2CUtils::i2cUnlock();\n```"),
+        ("Review notes", "- Setup holds the I2C lock for the whole calibration, so other sensors wait\n"
+         "- Positions are sent as `x * 100` and `y * 100`; the V5 side must divide back"),
+    ], ["ars/optical_sensor.h"]),
+    ("ARS", "Sensors & Wiring", "Robot Geometry Constants Review", DR, L3, DRAFT, "lead_ars", [
+        ("Question", "Are the tracking-wheel geometry and ticks-per-inch constants measured or copied from an "
+         f"older robot? Odometry is only as good as these numbers. {ARS_SRC}"),
+        ("Constants", "```json\n\"phy\": {\n    \"wh_dist_center\": 3.056,\n    \"hor_dist_center\": 0.832,\n"
+         "    \"t_p_in\": 162.9746617\n},\n```"),
+        ("Decision needed", "- Re-measure `wh_dist_center` and `hor_dist_center` on the Worlds robot\n"
+         "- Record how `t_p_in` was found (wheel diameter and encoder counts)"),
+    ], ["ars/hardware_cf.json", "ars/gen_hw_config.py"]),
+    ("ARC", "Board & Bench", "Bench Temperature Readings Summary", TR, L0, RELEASED, "lead_arc", [
+        ("Result", "All three TMP117 sensors answered over RS485 in two captures, with no bad packets and a "
+         f"17 µs turnaround. {ARC_SRC}"),
+        ("Data", "```csv\nsensor,rs485_id,temp_c,raw_hex\ntemp1,2,27.3984,0DB3\ntemp2,3,28.0234,0E03\n"
+         "temp3,4,26.2969,0D26\n```\n\nThe full capture (packet counts, timestamps, checksums) is attached."),
+    ], ["arc/three-temperature-bus-test.csv"]),
+    ("ARC", "Mounting", "Optical Sensor Register Map", SPEC, L1, RELEASED, "eng_ee", [
+        ("Device", f"The OTOS sits at I2C address `0x17`. Each value is three 16-bit words: X, Y, heading. {ARC_SRC}"),
+        ("Registers", "```cpp\n#define OTOS_I2C_ADDRESS 0x17\n\n"
+         "#define OTOS_REG_OFFSETS        0x10  // 6 bytes (Off_X, Off_Y, Off_H)\n"
+         "#define OTOS_REG_POS            0x20  // 6 bytes (Pos_X, Pos_Y, Pos_H)\n"
+         "#define OTOS_REG_VEL            0x26  // 6 bytes (Vel_X, Vel_Y, Vel_H)\n"
+         "#define OTOS_REG_ACC            0x2C  // 6 bytes (Acc_X, Acc_Y, Acc_H)\n```"),
+    ], ["arc/OpticalPreconfig.h"]),
+    ("ARC", "Board & Bench", "TMP117 Temperature Read Spec", SPEC, L2, RELEASED, "lead_arc", [
+        ("Read", "Temperature is register `0x00`, two bytes, high byte first. A failed read leaves the last "
+         f"reading in place. {ARC_SRC}"),
+        ("Code", "```cpp\nconstexpr uint8_t temperatureRegister = 0x00;\nuint8_t temperatureBytes[2]{};\n"
+         "const esp_err_t readStatus = sensor.readDeviceRegister(\n"
+         "    temperatureRegister, temperatureBytes, sizeof(temperatureBytes), lock);\n\n"
+         "if (readStatus != ESP_OK) {\n    return;\n}\n\nconst uint16_t highByte = temperatureBytes[0];\n"
+         "const uint16_t lowByte = temperatureBytes[1];\nconst uint16_t rawTemperature = (highByte << 8) | lowByte;\n"
+         "sensor.setReadings({rawTemperature, 0, 0});\n```"),
+        ("Conversion", "The raw value is sent as-is; the receiver multiplies by 0.0078125 °C. For example "
+         "`0DB3` is 3507, which is 27.3984 °C, matching the bench capture."),
+    ], ["arc/SensorOffsetConfig.h"]),
+    ("ARC", "Mounting", "Optical Offset Write Review", DR, L3, REVIEW, "lead_arc", [
+        ("Question", "Two code paths write OTOS offsets. Do they agree on byte order and registers? "
+         f"{ARC_SRC}"),
+        ("Path 1: direct write", "```cpp\nuint8_t offsetWrite[6] = {\n    (uint8_t)offX, (uint8_t)(offX >> 8),\n"
+         "    (uint8_t)offY, (uint8_t)(offY >> 8),\n    (uint8_t)offH, (uint8_t)(offH >> 8)\n};\n\n"
+         "//Write, return the success\nreturn commBus.writeArrayRegister<6>(OTOS_REG_OFFSETS, offsetWrite);\n```"),
+        ("Path 2: appended offsets", "```cpp\n// OTOS position offset registers for X, Y, and heading.\n"
+         "sensor.appendOffset(\"offsetX\", 0, 0x10, positionSection, 0, layout);\n"
+         "sensor.appendOffset(\"offsetY\", 0, 0x12, positionSection, 1, layout);\n"
+         "sensor.appendOffset(\"offsetH\", 0, 0x14, positionSection, 2, layout);\n```\n\n"
+         "Both are low byte first from `0x10`, so they agree. Keep one path and delete the other."),
+    ], ["arc/OpticalPreconfig.h", "arc/SensorOffsetConfig.h"]),
 ]
 
 CHANGE_NOTES = ["Initial draft", "Incorporated review comments", "Updated from latest commits"]

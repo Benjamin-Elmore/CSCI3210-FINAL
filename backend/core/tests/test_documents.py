@@ -52,7 +52,7 @@ class LibraryTests(DemoWorldTestCase):
             with self.subTest(username=username):
                 expected = set(Document.objects.visible_to(user).values_list("id", flat=True))
                 self.assertEqual(self.ids(username), expected)
-        self.assertEqual(len(self.ids("officer")), 5)  # Security Officer: L0 only
+        self.assertEqual(len(self.ids("officer")), 7)  # Security Officer: L0 only
 
     def test_anonymous_gets_nothing(self):
         self.assertEqual(Client().get("/api/documents/").status_code, 403)

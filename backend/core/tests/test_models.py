@@ -106,8 +106,8 @@ class SeedTests(TestCase):
         self.assertEqual(
             visible,
             {
-                "officer": 5, "chief": 5, "lead_ars": 18, "lead_arc": 19, "lead_all": 32,
-                "eng_sw": 11, "eng_ee": 8, "newhire": 5,
+                "officer": 7, "chief": 7, "lead_ars": 23, "lead_arc": 24, "lead_all": 40,
+                "eng_sw": 14, "eng_ee": 11, "newhire": 7,
             },
         )
         # eng_sw is already on ARC-SW; approving the pending ARC read-in is what opens ARC.
@@ -115,7 +115,7 @@ class SeedTests(TestCase):
         before = Document.objects.visible_to(eng_sw).filter(project__code="ARC").count()
         ReadIn.objects.filter(user=eng_sw, project__code="ARC").update(status="active")
         after = Document.objects.visible_to(eng_sw).filter(project__code="ARC").count()
-        self.assertEqual((before, after), (2, 7))
+        self.assertEqual((before, after), (3, 8))
 
 
 @override_settings(DEBUG=False)
