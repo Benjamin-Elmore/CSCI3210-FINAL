@@ -32,6 +32,17 @@ Open http://127.0.0.1:8000. `npm run demo` rebuilds the demo world every time it
 
 Demo projects: **ARS Arsenal V2** (the Ars2 sensor co-processor firmware) and **ARC** (its ESP-IDF rewrite for Arsenal 3). Each has Software, Electrical and Mechanical teams and four sections; the Integration section is shared by all three teams. Demo passwords only work with `DJANGO_DEBUG=1`.
 
+### Test logins (for graders and testers)
+
+Hand out these two. Their sign-ins are tracked (time, rough location, IP address, browser) and shown to `chief` on Stats and in the audit log.
+
+| Login | Use it to test | Sees | Can't |
+|---|---|---|---|
+| `officer` | Security Officer tools: Users, Read-ins (approve, revoke, expiry) | The 7 public (L0) documents | Open Stats or Audit; change a Security Officer's account or read-ins |
+| `lead_all` | Everything a reader sees: all 40 documents at L0 to L3 in both projects | All 40 documents | Open admin pages (Users, Stats, Audit) |
+
+Keep `chief` private: it is the only account that sees Stats and Audit. On the live site the two test logins use `SEED_PASSWORD` and `chief` uses `CHIEF_PASSWORD`.
+
 Documents summarise the real code; each one has files: source files from the repositories, bench and team photos from benjaminelmore.dev, the ARC architecture PDF, and a CSV of the bench readings. Sources: [Ars2Fork](https://github.com/Benjamin-Elmore/Ars2Fork) (fork of [AndrewWillis7/Ars2](https://github.com/AndrewWillis7/Ars2)) and [ARC](https://github.com/Benjamin-Elmore/ARC).
 
 | Script | Does |
