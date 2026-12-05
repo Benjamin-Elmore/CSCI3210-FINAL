@@ -18,9 +18,10 @@ SW, EE, ME = Team.Discipline.SOFTWARE, Team.Discipline.ELECTRICAL, Team.Discipli
 
 # username: (password, role, clearance, projects read into, teams as "CODE-DISCIPLINE")
 USERS = {
-    "officer": ("Demo-Officer-1", Role.SECURITY_OFFICER, Clearance.L3, [], []),
+    "officer": ("Demo-Officer-1", Role.SECURITY_OFFICER, Clearance.L2, [], []),
     "lead_ars": ("Demo-Lead-1", Role.LEAD, Clearance.L3, ["ARS"], []),
     "lead_arc": ("Demo-Lead-2", Role.LEAD, Clearance.L3, ["ARC"], []),
+    "lead_all": ("Demo-Lead-3", Role.LEAD, Clearance.L3, ["ARS", "ARC"], []),
     "eng_sw": ("Demo-Eng-2", Role.ENGINEER, Clearance.L2, ["ARS"], ["ARS-SW", "ARC-SW"]),
     "eng_ee": ("Demo-Eng-1", Role.ENGINEER, Clearance.L1, ["ARS", "ARC"], ["ARS-EE", "ARC-EE"]),
     "newhire": ("Demo-New-0", Role.ENGINEER, Clearance.L0, [], []),
@@ -214,6 +215,98 @@ DOCUMENTS = [
         ("Offsets", "The first packet from the V5 can set sensor offsets (October 19, 2026). Offsets are always "
          f"appendable: up to three Vec3 offsets per sensor, written in custom register formats. {ARC_SRC}"),
     ], ["arc/SensorUtils.h"]),
+    # ---------------- Added: one more document per level for each project, each quoting real code ----------------
+    ("ARS", "Integration", "Building and Flashing Ars2", SPEC, L0, RELEASED, "lead_ars", [
+        ("Purpose", "How to build Ars2 and flash a Seeed XIAO ESP32-S3 with PlatformIO. Anyone on the team can "
+         f"follow it; nothing here is restricted. {ARS_SRC}"),
+        ("Build environment", "The only environment is `tasks_prod`. The pre-build script regenerates "
+         "`hw_config.h` from the JSON pin map on every build:\n\n"
+         "```ini\n[env:tasks_prod]\nplatform = espressif32@6.9.0\nboard = seeed_xiao_esp32s3\nframework = arduino\n"
+         "monitor_speed = 9600\nupload_protocol = esptool\nupload_speed = 115200\nextra_scripts = \n"
+         "\tpre:scripts/gen_hw_config.py\n```"),
+        ("Libraries", "```ini\nlib_deps =   \n\tadafruit/Adafruit TCS34725@^1.4.4\n"
+         "\tsparkfun/SparkFun Qwiic OTOS Arduino Library@^1.1.0\n```\n\n"
+         "Run `pio run -t upload`, then `pio device monitor` at 9600 baud."),
+    ], ["ars/platformio.ini"]),
+    ("ARS", "Firmware", "Color Sensor Driver Notes", SPEC, L1, RELEASED, "eng_sw", [
+        ("Driver", "`ColorSensor` wraps the Adafruit TCS34725 at 2.4 ms integration and 60x gain. Setup "
+         f"selects the sensor's mux channel under the I2C lock before talking to it. {ARS_SRC}"),
+        ("Setup", "```cpp\nvoid setup() override {\n    I2CUtils::i2cLock();\n"
+         "    bool muxOK = I2CUtils::selectChannel(_muxChannel);\n    I2CUtils::i2cUnlock();\n\n"
+         "    if (!muxOK) {\n        Serial.printf(\"[%s] MUX select failed\\n\", _name);\n        return;\n    }\n"
+         "```"),
+        ("Publishing a reading", "Each read packs red, green and blue into a `TelemetryPacket` and publishes it "
+         "to the bus:\n\n```cpp\ntcs.getRawData(&red, &green, &blue, &clear);\n\nTelemetryPacket p{};\n"
+         "p.name = _name;\np.a = red;\np.b = green;\np.c = blue;\np.ms = millis();\nTelemetryBus::publish(p);\n```\n\n"
+         "Note: the lock and channel select inside `readRaw()` are commented out in this commit."),
+    ], ["ars/color_sensor.h"]),
+    ("ARS", "Firmware", "RS485 Transceiver Driver Spec", SPEC, L2, REVIEW, "eng_sw", [
+        ("Scope", "`RS485comm` owns the half-duplex RS485 link to the V5 Brain: the driver-enable pin, one "
+         f"mutex for the port, and counters for locks, waits, bytes and packets. {ARS_SRC}"),
+        ("Direction control", "```cpp\nvoid enableTX() {\n    // DE/RE high → transmit mode\n"
+         "    digitalWrite(enablePin, HIGH);\n}\n\nvoid enableRX() {\n    // DE/RE low → receive mode\n"
+         "    digitalWrite(enablePin, LOW);\n}\n```"),
+        ("Review notes", "- `begin()` prints a leftover `Ping` before setting the pin mode; remove it\n"
+         "- The port idles in receive mode, so every send must switch back to RX when it finishes"),
+    ], ["ars/RS485comm.cpp", "ars/RS485comm.h"]),
+    ("ARS", "Integration", "Telemetry Snapshot Cache Review", DR, L3, DRAFT, "lead_ars", [
+        ("Question", "What happens when more than 16 sensors publish? The snapshot keeps the newest packet per "
+         f"sensor name for the V5 to request. {ARS_SRC}"),
+        ("Current behaviour", "```cpp\n// 2) Otherwise add new entry (if space)\nif (_count < MAX_SENSORS) {\n"
+         "    _entries[_count].pkt = p;\n    _entries[_count].valid = true;\n    _count++;\n}\n\n"
+         "//TODO: 3) If full, you can either drop or overwrite (currently drop).\n```"),
+        ("Decision needed", "- Dropping silently hides a 17th sensor; log it or raise `MAX_SENSORS`\n"
+         "- `ingestFromBus()` drains at most 32 packets per call; confirm that keeps up at the 50 ms interval"),
+    ], ["ars/TelemetrySnapshot.h"]),
+    ("ARC", "Integration", "Building and Flashing ARC", SPEC, L0, RELEASED, "lead_arc", [
+        ("Purpose", f"How to build ARC (ESP-IDF, C++20) for the Arsenal 3 board with PlatformIO. {ARC_SRC}"),
+        ("Build environment", "```ini\n[env:seeed_xiao_esp32s3]\nplatform = espressif32\n"
+         "board = seeed_xiao_esp32s3\nframework = espidf\nmonitor_speed = 115200\nmonitor_dtr = 0\n"
+         "monitor_rts = 0\nbuild_flags =\n    -std=gnu++20\n```"),
+        ("SD logging", "SD logging is off by default. Turn it on only after the wiring is checked, by adding "
+         "`-DARC_ENABLE_SD_LOGGING` and the four `ARC_SD_*_GPIO` pins to `build_flags`."),
+    ], ["arc/platformio.ini"]),
+    ("ARC", "Firmware", "LockGuard Usage Guide", SPEC, L1, RELEASED, "eng_sw", [
+        ("Why", "Every shared bus in ARC is guarded by a FreeRTOS mutex. `LockGuard` takes it in its "
+         f"constructor and gives it back in its destructor, so an early return can't leave the bus locked. {ARC_SRC}"),
+        ("The class", "```cpp\nexplicit LockGuard(SemaphoreHandle_t& mutex): _mutexReference(mutex) {\n"
+         "    if (this->_mutexReference != nullptr && "
+         "xSemaphoreTake(this->_mutexReference, portMAX_DELAY) != pdFALSE) {\n"
+         "        // This specific instance locked the mutex, and so this sensor has the actual access to the mutex\n"
+         "        this->_isLockedByLockGuard = true;\n    }\n}\n\n~LockGuard() noexcept {\n"
+         "    if (this->_isLockedByLockGuard) {\n        xSemaphoreGive(this->_mutexReference);\n    }\n}\n```"),
+        ("Rules", "- Declare it at the top of the block that touches the bus\n"
+         "- It can't be copied (copy constructor and assignment are deleted)\n"
+         "- Check `isMutexLocked()` before using the bus if the mutex might be null"),
+    ], ["arc/LockGuard.h"]),
+    ("ARC", "Firmware", "Sensor Status Codes Spec", SPEC, L2, RELEASED, "eng_sw", [
+        ("Purpose", "Every sensor call in ARC returns a `sensor_status_t`. The same codes go into logs (as "
+         f"short strings) and into replies to the V5. {ARC_SRC}"),
+        ("Codes", "```cpp\ntypedef enum {\n    SENSOR_OK = 0,            // Operation completed successfully.\n"
+         "    SENSOR_ERR_NOT_READY,     // No usable reading/state exists yet.\n"
+         "    SENSOR_ERR_IO,            // Hardware or bus transaction failed.\n"
+         "    SENSOR_ERR_TIMEOUT,       // Operation exceeded its allowed time.\n"
+         "    SENSOR_ERR_RANGE,         // Reading fell outside configured bounds.\n"
+         "    SENSOR_ERR_NO_READER,     // update() has no hardware reader callback.\n"
+         "    SENSOR_ERR_DISABLED,      // Operation refused because sensor is disabled.\n"
+         "    SENSOR_ERR_FAULT,         // Sensor is latched in its fault state.\n```\n\n"
+         "The full list (13 codes) is in the attached header."),
+        ("Logging", "`sensor_status_str()` maps each code to a short name such as `io` or `timeout` for "
+         "`ESP_LOGE` lines."),
+    ], ["arc/SensorUtils.h"]),
+    ("ARC", "Firmware", "Start-up Sequence Review", DR, L3, REVIEW, "lead_arc", [
+        ("Question", "Is it safe for `app_main()` to skip a sensor whose setup fails and still start RS485? "
+         f"{ARC_SRC}"),
+        ("Current code", "```cpp\nfor (auto* sensor : {&temp1, &temp2, &temp3}) {\n"
+         "    const auto status = sensor->setup();\n    if (status != SensorUtils::SENSOR_OK) {\n"
+         "        ESP_LOGE(TAG, \"%s setup failed: %s\", sensor->getName().data(),\n"
+         "                 SensorUtils::sensor_status_str(status));\n        continue;\n    }\n"
+         "    ESP_LOGI(TAG, \"%s registered as RS485 sensor ID %u\", sensor->getName().data(),\n"
+         "             static_cast<unsigned>(sensor->getID()));\n}\n\n"
+         "ESP_ERROR_CHECK(RS485ARSENAL::startRS485ARSENAL());\n```"),
+        ("Review notes", "- A skipped sensor should still answer the V5 with an error code, not silence\n"
+         "- temp3 is on the second mux (0x71, channel 3, logical 11); confirm that numbering in the ICD"),
+    ], ["arc/main.cpp"]),
 ]
 
 CHANGE_NOTES = ["Initial draft", "Incorporated review comments", "Updated from latest commits"]

@@ -72,6 +72,40 @@ export default function Stats() {
           <p className="alert alert--error" role="alert">{stats.error?.message ?? 'Could not load.'}</p>
         ) : (
           <>
+            <h2 className="subhead">Test logins</h2>
+            <p className="meta">
+              Every sign-in and failed try on the shared accounts{' '}
+              {data.tracked.accounts.map((n, i) => <span key={n}>{i ? ' and ' : ''}<strong className="mono">{n}</strong></span>)}
+              , last {data.days} days, newest first. Location, address and browser show who used them. Location is approximate (from the IP address).
+            </p>
+            <div className="table-wrap" tabIndex={0} aria-label="Test login sign-ins, scrollable">
+              <table className="doc-table stat-table stack-table tracked-table">
+                <caption className="visually-hidden">Sign-ins on shared test accounts</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th><th scope="col">Account</th><th scope="col">Result</th>
+                    <th scope="col">Location</th><th scope="col">IP</th><th scope="col">Browser</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.tracked.events.length ? data.tracked.events.map((e, i) => (
+                    <tr key={i} className="row--tracked">
+                      <td data-label="Time" className="mono">{formatDate(e.created_at)}</td>
+                      <th scope="row" data-label="Account" className="mono">{e.username}</th>
+                      <td data-label="Result">
+                        <span className={`state state--${e.allowed ? 'active' : 'revoked'}`}>{e.allowed ? 'Signed in' : 'Wrong password'}</span>
+                      </td>
+                      <td data-label="Location" className="tracked-location">{e.location || (e.ip ? 'Unknown' : '—')}</td>
+                      <td data-label="IP" className="mono">{e.ip ?? '—'}</td>
+                      <td data-label="Browser">{e.browser || '—'}</td>
+                    </tr>
+                  )) : (
+                    <tr><td colSpan={6} className="empty">Nobody has used the test logins in this period.</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
             <h2 className="subhead">Accounts</h2>
             <dl className="stat-grid">
               <Tile label="Total accounts" value={a.total} note={`${a.active} active, ${a.inactive} disabled`} />

@@ -158,6 +158,8 @@ export interface AuditEntry {
   target_id: string;
   allowed: boolean;
   ip: string | null;
+  browser: string;
+  tracked: boolean;
 }
 
 export interface AuditPage {
@@ -192,6 +194,10 @@ export interface Stats {
     daily: { date: string; logins: number; failed: number; registrations: number }[];
   };
   recent: { username: string | null; action: string; created_at: string }[];
+  tracked: {
+    accounts: string[];
+    events: { username: string; allowed: boolean; created_at: string; ip: string | null; location: string; browser: string }[];
+  };
 }
 
 export type FileKind = 'image' | 'pdf' | 'text' | 'csv';

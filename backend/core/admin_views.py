@@ -4,6 +4,7 @@ with CSV export (feature 15)."""
 import csv
 from datetime import UTC, datetime, time, timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q
 from django.db.models.functions import TruncDate
@@ -14,7 +15,8 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
-from core.models import AuditLog, Clearance, ReadIn, Role, Team, User
+from core.geo import location_for
+from core.models import AuditLog, Clearance, ReadIn, Role, Team, User, browser_label
 from core.permissions import IsSecurityOfficer
 from core.serializers import AdminUserSerializer, AdminUserUpdateSerializer, AuditLogSerializer
 
@@ -246,6 +248,29 @@ def stats(request):
         {"username": e.actor.username if e.actor else None, "action": e.action, "created_at": e.created_at}
         for e in events.filter(allowed=True).select_related("actor")[:10]
     ]
+    tracked_names = settings.TRACKED_ACCOUNTS
+    tracked_events = (
+        events.filter(action="auth.login")
+        .filter(Q(actor__username__in=tracked_names) | Q(actor__isnull=True, target_id__in=tracked_names))
+        .select_related("actor")[:100]
+    )
+    tracked = {
+        "accounts": tracked_names,
+        "events": [
+            {
+                "username": e.actor.username if e.actor else e.target_id,
+                "allowed": e.allowed,
+                "created_at": e.created_at,
+                "ip": e.ip,
+                "location": location_for(e.ip),
+                "browser": browser_label(e.user_agent),
+            }
+            for e in tracked_events
+        ],
+    }
     return Response(
-        {"days": days, "windows": STATS_WINDOWS, "accounts": accounts, "activity": activity, "recent": recent}
+        {
+            "days": days, "windows": STATS_WINDOWS, "accounts": accounts, "activity": activity,
+            "recent": recent, "tracked": tracked,
+        }
     )

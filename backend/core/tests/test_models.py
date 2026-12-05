@@ -102,14 +102,15 @@ class SeedTests(TestCase):
         call_command("seed", stdout=StringIO())
         visible = {u.username: Document.objects.visible_to(u).count() for u in User.objects.all()}
         self.assertEqual(
-            visible, {"officer": 3, "lead_ars": 13, "lead_arc": 14, "eng_sw": 7, "eng_ee": 6, "newhire": 3}
+            visible,
+            {"officer": 5, "lead_ars": 18, "lead_arc": 19, "lead_all": 32, "eng_sw": 11, "eng_ee": 8, "newhire": 5},
         )
         # eng_sw is already on ARC-SW; approving the pending ARC read-in is what opens ARC.
         eng_sw = User.objects.get(username="eng_sw")
         before = Document.objects.visible_to(eng_sw).filter(project__code="ARC").count()
         ReadIn.objects.filter(user=eng_sw, project__code="ARC").update(status="active")
         after = Document.objects.visible_to(eng_sw).filter(project__code="ARC").count()
-        self.assertEqual((before, after), (1, 4))
+        self.assertEqual((before, after), (2, 7))
 
 
 @override_settings(DEBUG=False)

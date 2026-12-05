@@ -268,6 +268,7 @@ class AuditLog(models.Model):
     target_id = models.CharField(max_length=40, blank=True)
     allowed = models.BooleanField()
     ip = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=300, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = AuditLogQuerySet.as_manager()
@@ -298,7 +299,27 @@ class AuditLog(models.Model):
             target_id=str(target.pk) if target is not None else str(target_id),
             allowed=allowed,
             ip=client_ip(request) if request is not None else None,
+            user_agent=request.META.get("HTTP_USER_AGENT", "")[:300] if request is not None else "",
         )
+
+
+def browser_label(user_agent):
+    """A short "Chrome on Windows" style name for a User-Agent string, so a person can tell visitors apart."""
+    ua = user_agent or ""
+    if not ua:
+        return ""
+    browser = next(
+        (name for key, name in (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"),
+                                ("Chrome/", "Chrome"), ("Safari/", "Safari")) if key in ua),
+        "Other browser",
+    )
+    system = next(
+        (name for key, name in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"),
+                                ("Windows", "Windows"), ("Mac OS X", "Mac"), ("CrOS", "ChromeOS"),
+                                ("Linux", "Linux")) if key in ua),
+        "unknown system",
+    )
+    return f"{browser} on {system}"
 
 
 def client_ip(request):

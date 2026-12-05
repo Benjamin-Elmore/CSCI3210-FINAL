@@ -254,7 +254,29 @@ class StatsTests(DemoWorldTestCase):
         self.assertEqual(sum(c["count"] for c in accounts["by_clearance"]), accounts["total"])
         roles = {r["value"]: r["count"] for r in accounts["by_role"]}
         self.assertEqual(roles["security_officer"], 1)
-        self.assertEqual(roles["lead"], 2)
+        self.assertEqual(roles["lead"], 3)
+
+    def test_test_logins_are_listed_with_browser_and_failed_tries(self):
+        chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
+        self.client.post(
+            "/api/auth/login/", {"username": "lead_all", "password": "wrong"},
+            content_type="application/json", HTTP_USER_AGENT=chrome,
+        )
+        self.client.post(
+            "/api/auth/login/", {"username": "eng_ee", "password": "wrong"}, content_type="application/json"
+        )
+        AuditLog.record(self.users["officer"], "auth.login", target=self.users["officer"])
+        AuditLog.record(self.users["eng_sw"], "auth.login", target=self.users["eng_sw"])
+        tracked = self.get("officer", "/api/admin/stats/").json()["tracked"]
+        self.assertEqual(tracked["accounts"], ["officer", "lead_all"])
+        rows = [(e["username"], e["allowed"]) for e in tracked["events"]]
+        self.assertEqual(rows, [("officer", True), ("lead_all", False)])  # newest first; others left out
+        self.assertEqual(tracked["events"][1]["browser"], "Chrome on Windows")
+        self.assertEqual(tracked["events"][1]["location"], "")  # local address: no lookup
+        # A failed try names the account only for test logins.
+        self.assertFalse(AuditLog.objects.filter(action="auth.login", target_id="eng_ee").exists())
+        audit = self.get("officer", "/api/admin/audit/?action=auth.login").json()["results"]
+        self.assertEqual(sum(e["tracked"] for e in audit), 2)
 
     def test_sign_ins_failures_and_sign_ups_per_day(self):
         response = self.client.post(
