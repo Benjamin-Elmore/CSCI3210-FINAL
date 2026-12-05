@@ -3,24 +3,6 @@
   Forms, buttons, alerts, loading and the session strip.
 */
 
-/* Technical font: VT323 (SIL OFL, fonts/OFL-VT323.txt) replaces Red Hat Mono for numbers, labels and code.
-   It is a single-weight pixel font that runs small, so it is scaled up and never faux-bolded. */
-@font-face {
-  font-family: "VT323";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  size-adjust: 125%;
-  src: url("fonts/VT323-400.woff2") format("woff2");
-}
-
-:root {
-  --font-mono: "VT323", "Red Hat Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
-  --font-num: var(--font-mono);
-}
-
-html { font-synthesis-weight: none; }
-
 .section--narrow { max-width: 28rem; }
 
 .subhead {
