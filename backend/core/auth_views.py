@@ -63,12 +63,7 @@ def login_view(request):
     password = serializer.validated_data["password"]
     user = authenticate(request._request, username=username, password=password)
     if user is None or (not settings.DEBUG and password in DEMO_PASSWORDS):
-        # Name the account on failed tries only for the shared test logins, so other usernames are not stored.
-        tracked = username in settings.TRACKED_ACCOUNTS
-        AuditLog.record(
-            None, "auth.login", allowed=False, request=request,
-            target_type="User" if tracked else "", target_id=username if tracked else "",
-        )
+        AuditLog.record(None, "auth.login", allowed=False, request=request)
         return Response({"detail": INVALID_LOGIN}, status=status.HTTP_400_BAD_REQUEST)
     login(request, user)  # also rotates the session key and CSRF token
     AuditLog.record(user, "auth.login", target=user, request=request)

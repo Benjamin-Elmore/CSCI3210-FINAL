@@ -116,10 +116,8 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 
-# Shared test logins: every sign-in (and failed try) on these is listed and highlighted on the Stats page.
-TRACKED_ACCOUNTS = [u.strip() for u in os.environ.get("TRACKED_ACCOUNTS", "officer,lead_all").split(",") if u.strip()]
-# Look up a rough location for test-login IPs on the Stats page (core/geo.py). 0 turns it off.
-GEO_LOOKUP = os.environ.get("GEO_LOOKUP", "1") == "1"
+# Test logins handed out to graders: they can't open Stats or the audit log or change a Security Officer.
+TEST_LOGINS = [u.strip() for u in os.environ.get("TEST_LOGINS", "officer,lead_all").split(",") if u.strip()]
 
 # Umami analytics (cookie-free page views). Off unless UMAMI_WEBSITE_ID is set; core.views.spa adds the
 # script tag, and the CSP below allows only that script's origin.

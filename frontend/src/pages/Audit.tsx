@@ -99,22 +99,17 @@ export default function Audit() {
                   <tr>
                     <th scope="col">Time</th><th scope="col">Who</th><th scope="col">Action</th>
                     <th scope="col">Target</th><th scope="col">Result</th><th scope="col">IP</th>
-                    <th scope="col">Browser</th>
                   </tr>
                 </thead>
                 <tbody>
                   {log.data.results.map((e) => (
-                    <tr key={e.id} className={e.tracked ? 'row--tracked' : undefined}>
+                    <tr key={e.id}>
                       <td data-label="Time" className="mono">{formatDate(e.created_at)}</td>
-                      <td data-label="Who">
-                        {e.actor ?? 'anonymous'}
-                        {e.tracked && <span className="tag tag--tracked">Test login</span>}
-                      </td>
+                      <td data-label="Who">{e.actor ?? 'anonymous'}</td>
                       <td data-label="Action" className="mono">{e.action}</td>
                       <td data-label="Target" className="mono">{e.target_type ? `${e.target_type} ${e.target_id}` : '—'}</td>
                       <td data-label="Result"><span className={`state state--${e.allowed ? 'active' : 'revoked'}`}>{e.allowed ? 'Allowed' : 'Denied'}</span></td>
                       <td data-label="IP" className="mono">{e.ip ?? '—'}</td>
-                      <td data-label="Browser">{e.browser || '—'}</td>
                     </tr>
                   ))}
                 </tbody>

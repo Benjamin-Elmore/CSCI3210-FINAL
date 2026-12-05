@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
@@ -17,7 +16,6 @@ from core.models import (
     Role,
     Team,
     User,
-    browser_label,
 )
 
 
@@ -227,24 +225,10 @@ class AdminUserUpdateSerializer(serializers.Serializer):
 
 class AuditLogSerializer(serializers.ModelSerializer):
     actor = serializers.CharField(source="actor.username", default=None)
-    browser = serializers.SerializerMethodField()
-    tracked = serializers.SerializerMethodField()
 
     class Meta:
         model = AuditLog
-        fields = [
-            "id", "created_at", "actor", "action", "target_type", "target_id", "allowed", "ip", "browser", "tracked",
-        ]
-
-    def get_browser(self, entry):
-        return browser_label(entry.user_agent)
-
-    def get_tracked(self, entry):
-        """True for sign-ins (or failed tries) on a shared test login, so the page can highlight them."""
-        if entry.action != "auth.login":
-            return False
-        name = entry.actor.username if entry.actor else entry.target_id
-        return name in settings.TRACKED_ACCOUNTS
+        fields = ["id", "created_at", "actor", "action", "target_type", "target_id", "allowed", "ip"]
 
 
 class AttachmentSerializer(serializers.ModelSerializer):
