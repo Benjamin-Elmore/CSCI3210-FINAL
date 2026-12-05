@@ -33,7 +33,7 @@ Demo projects: **ARS Arsenal V2** (the Ars2 sensor co-processor firmware) and **
 
 ### Test logins (for graders and testers)
 
-Hand out these two. Their sign-ins are tracked (time, rough location, IP address, browser) and shown on Stats and in the audit log to the private Security Officer account.
+Hand out these two.
 
 | Login | Use it to test | Sees | Can't |
 |---|---|---|---|
@@ -75,7 +75,7 @@ No virtual environment to activate: `scripts/run.mjs` finds `.venv` on Windows, 
 | 14 | Read-ins: Leads request, the Security Officer approves, sets expiry or revokes | Read-ins page, `/api/read-ins/` |
 | 15 | Administration: users, roles, clearance and teams; audit log with filters and CSV export | Users and Audit pages, `/api/admin/` |
 
-Also: file previews (image, PDF, CSV, text and source), and a Stats page for the Security Officer (accounts, sign-ins, sign-ups). The shared test logins `officer` and `lead_all` (set with `TRACKED_ACCOUNTS`) can't open Stats or the audit log, or change a Security Officer's account. Their sign-ins are highlighted on both pages for the private Security Officer account, with time, rough location, IP address and browser. The location comes from ipapi.co, looked up only for those accounts and cached for a day; `GEO_LOOKUP=0` turns it off.
+Also: file previews (image, PDF, CSV, text and source), and a Stats page for the Security Officer (accounts, sign-ins, sign-ups). The test logins `officer` and `lead_all` can't open Stats or the audit log, or change a Security Officer's account.
 
 ## Stack
 
