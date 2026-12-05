@@ -1,4 +1,6 @@
+import os
 from io import StringIO
+from unittest.mock import patch
 
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
@@ -103,7 +105,10 @@ class SeedTests(TestCase):
         visible = {u.username: Document.objects.visible_to(u).count() for u in User.objects.all()}
         self.assertEqual(
             visible,
-            {"officer": 5, "lead_ars": 18, "lead_arc": 19, "lead_all": 32, "eng_sw": 11, "eng_ee": 8, "newhire": 5},
+            {
+                "officer": 5, "chief": 5, "lead_ars": 18, "lead_arc": 19, "lead_all": 32,
+                "eng_sw": 11, "eng_ee": 8, "newhire": 5,
+            },
         )
         # eng_sw is already on ARC-SW; approving the pending ARC read-in is what opens ARC.
         eng_sw = User.objects.get(username="eng_sw")
@@ -120,3 +125,17 @@ class SeedProductionTests(TestCase):
             call_command("seed", reset=True)
         with self.assertRaises(CommandError):
             call_command("seed")  # no SEED_PASSWORD
+
+    def test_chief_needs_its_own_password(self):
+        strong = "Correct-Horse-Battery-77"
+        with patch.dict(os.environ, {"SEED_PASSWORD": strong}, clear=False):
+            os.environ.pop("CHIEF_PASSWORD", None)
+            with self.assertRaises(CommandError):
+                call_command("seed", stdout=StringIO())
+            with patch.dict(os.environ, {"CHIEF_PASSWORD": strong}):
+                with self.assertRaises(CommandError):
+                    call_command("seed", stdout=StringIO())  # same as SEED_PASSWORD
+            with patch.dict(os.environ, {"CHIEF_PASSWORD": "Another-Strong-Pass-91"}):
+                call_command("seed", stdout=StringIO())
+        self.assertTrue(User.objects.get(username="chief").check_password("Another-Strong-Pass-91"))
+        self.assertTrue(User.objects.get(username="officer").check_password(strong))

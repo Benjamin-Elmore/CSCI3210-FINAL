@@ -36,6 +36,13 @@ class IsSecurityOfficer(RolePermission):
         return user.is_security_officer
 
 
+class CanViewMetrics(RolePermission):
+    message = "Stats and the audit log are for Security Officers, not shared test logins."
+
+    def allows(self, user):
+        return user.can_view_metrics
+
+
 class IsLeadOrSecurityOfficer(RolePermission):
     message = "Only Project Leads and Security Officers can do this."
 

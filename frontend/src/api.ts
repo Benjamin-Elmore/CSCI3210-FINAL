@@ -20,6 +20,7 @@ export interface Me {
   bio: string;
   read_ins: ReadInSummary[];
   teams: string[];
+  can_view_metrics: boolean;
 }
 
 export type DocType = 'SPEC' | 'ICD' | 'TR' | 'DR';

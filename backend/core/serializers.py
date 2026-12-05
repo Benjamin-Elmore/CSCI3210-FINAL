@@ -38,9 +38,12 @@ class MeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ["id", "username", "role", "role_label", "clearance", "clearance_label", "bio", "read_ins", "teams"]
+        fields = [
+            "id", "username", "role", "role_label", "clearance", "clearance_label", "bio", "read_ins", "teams",
+            "can_view_metrics",
+        ]
         # Only the bio is editable here; role, clearance and read-ins are changed by a Security Officer.
-        read_only_fields = ["id", "username", "role", "clearance"]
+        read_only_fields = ["id", "username", "role", "clearance", "can_view_metrics"]
 
     def get_read_ins(self, user):
         active = policy.active_read_ins(user).select_related("project").order_by("project__code")

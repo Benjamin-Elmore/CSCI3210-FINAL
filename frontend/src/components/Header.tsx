@@ -32,8 +32,12 @@ export default function Header() {
               {user.role === 'security_officer' && (
                 <>
                   <li><NavLink to="/admin/users">Users</NavLink></li>
-                  <li><NavLink to="/admin/stats">Stats</NavLink></li>
-                  <li><NavLink to="/admin/audit">Audit</NavLink></li>
+                  {user.can_view_metrics && (
+                    <>
+                      <li><NavLink to="/admin/stats">Stats</NavLink></li>
+                      <li><NavLink to="/admin/audit">Audit</NavLink></li>
+                    </>
+                  )}
                 </>
               )}
               <li><NavLink to="/profile">Profile</NavLink></li>

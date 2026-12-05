@@ -19,6 +19,8 @@ SW, EE, ME = Team.Discipline.SOFTWARE, Team.Discipline.ELECTRICAL, Team.Discipli
 # username: (password, role, clearance, projects read into, teams as "CODE-DISCIPLINE")
 USERS = {
     "officer": ("Demo-Officer-1", Role.SECURITY_OFFICER, Clearance.L2, [], []),
+    # The private officer: not a shared test login, so it alone sees Stats and the audit log. Own password live.
+    "chief": ("Demo-Chief-1", Role.SECURITY_OFFICER, Clearance.L3, [], []),
     "lead_ars": ("Demo-Lead-1", Role.LEAD, Clearance.L3, ["ARS"], []),
     "lead_arc": ("Demo-Lead-2", Role.LEAD, Clearance.L3, ["ARC"], []),
     "lead_all": ("Demo-Lead-3", Role.LEAD, Clearance.L3, ["ARS", "ARC"], []),

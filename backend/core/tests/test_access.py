@@ -207,33 +207,33 @@ class AuditLogTests(DemoWorldTestCase):
         self.get("eng_sw", f"/api/documents/{loop.id}/")  # doc.view allowed
 
     def test_filters(self):
-        data = self.get("officer", "/api/admin/audit/?actor=eng_sw").json()
+        data = self.get("chief", "/api/admin/audit/?actor=eng_sw").json()
         self.assertEqual(data["count"], 2)
         self.assertIn("doc.view", data["actions"])
-        denied = self.get("officer", "/api/admin/audit/?allowed=false").json()["results"]
+        denied = self.get("chief", "/api/admin/audit/?allowed=false").json()["results"]
         self.assertTrue(denied)
         self.assertTrue(all(not r["allowed"] for r in denied))
-        views = self.get("officer", "/api/admin/audit/?action=doc.view").json()["results"]
+        views = self.get("chief", "/api/admin/audit/?action=doc.view").json()["results"]
         self.assertEqual({r["action"] for r in views}, {"doc.view"})
         today = timezone.localdate().isoformat()
-        dated = self.get("officer", f"/api/admin/audit/?from={today}&to={today}&actor=eng_sw").json()
+        dated = self.get("chief", f"/api/admin/audit/?from={today}&to={today}&actor=eng_sw").json()
         self.assertEqual(dated["count"], 2)
-        self.assertEqual(self.get("officer", "/api/admin/audit/?from=2000-01-01&to=2000-01-02").json()["count"], 0)
+        self.assertEqual(self.get("chief", "/api/admin/audit/?from=2000-01-01&to=2000-01-02").json()["count"], 0)
         for bad in ("allowed=maybe", "from=12/01/2026", "page=0", "from=2026-12-02&to=2026-12-01"):
             with self.subTest(bad=bad):
-                self.assertEqual(self.get("officer", f"/api/admin/audit/?{bad}").status_code, 400)
+                self.assertEqual(self.get("chief", f"/api/admin/audit/?{bad}").status_code, 400)
 
     def test_pagination(self):
         for _ in range(60):
             AuditLog.record(self.users["eng_ee"], "doc.view", target_type="Document", target_id=1)
-        first = self.get("officer", "/api/admin/audit/?actor=eng_ee").json()
+        first = self.get("chief", "/api/admin/audit/?actor=eng_ee").json()
         self.assertEqual((first["count"], first["pages"], len(first["results"])), (60, 2, 50))
-        last = self.get("officer", "/api/admin/audit/?actor=eng_ee&page=9").json()
+        last = self.get("chief", "/api/admin/audit/?actor=eng_ee&page=9").json()
         self.assertEqual((last["page"], len(last["results"])), (2, 10))
 
     def test_csv_export_matches_filters_and_escapes_formulas(self):
         AuditLog.record(None, "=HYPERLINK(1)", allowed=False, target_type="+evil", target_id="@x")
-        response = self.get("officer", "/api/admin/audit/export.csv?allowed=false")
+        response = self.get("chief", "/api/admin/audit/export.csv?allowed=false")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
         self.assertIn("attachment;", response["Content-Disposition"])
@@ -242,19 +242,36 @@ class AuditLogTests(DemoWorldTestCase):
         self.assertTrue(all(row[5] == "denied" for row in rows[1:]))
         evil = next(row for row in rows if "HYPERLINK" in row[2])
         self.assertEqual(evil[2:5], ["'=HYPERLINK(1)", "'+evil", "'@x"])
-        self.assertTrue(AuditLog.objects.filter(action="audit.export", actor=self.users["officer"]).exists())
+        self.assertTrue(AuditLog.objects.filter(action="audit.export", actor=self.users["chief"]).exists())
 
 
 class StatsTests(DemoWorldTestCase):
     def test_account_counts(self):
-        data = self.get("officer", "/api/admin/stats/").json()
+        data = self.get("chief", "/api/admin/stats/").json()
         accounts = data["accounts"]
         self.assertEqual(accounts["total"], len(self.users))
         self.assertEqual(sum(r["count"] for r in accounts["by_role"]), accounts["total"])
         self.assertEqual(sum(c["count"] for c in accounts["by_clearance"]), accounts["total"])
         roles = {r["value"]: r["count"] for r in accounts["by_role"]}
-        self.assertEqual(roles["security_officer"], 1)
+        self.assertEqual(roles["security_officer"], 2)
         self.assertEqual(roles["lead"], 3)
+
+    def test_shared_test_logins_cannot_see_metrics_or_change_chief(self):
+        for path in ("/api/admin/stats/", "/api/admin/audit/", "/api/admin/audit/export.csv"):
+            with self.subTest(path=path):
+                self.assertEqual(self.get("officer", path).status_code, 403)
+                self.assertEqual(self.get("chief", path).status_code, 200)
+        self.assertFalse(self.get("officer", "/api/me/").json()["can_view_metrics"])
+        self.assertTrue(self.get("chief", "/api/me/").json()["can_view_metrics"])
+        chief = self.users["chief"]
+        response = self.send("officer", "patch", f"/api/admin/users/{chief.id}/", {"clearance": 0})
+        self.assertEqual(response.status_code, 403)
+        chief.refresh_from_db()
+        self.assertEqual(chief.clearance, 3)
+        # The shared officer still manages everyone else.
+        newhire = self.users["newhire"]
+        response = self.send("officer", "patch", f"/api/admin/users/{newhire.id}/", {"clearance": 1})
+        self.assertEqual(response.status_code, 200)
 
     def test_test_logins_are_listed_with_browser_and_failed_tries(self):
         chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
@@ -267,7 +284,7 @@ class StatsTests(DemoWorldTestCase):
         )
         AuditLog.record(self.users["officer"], "auth.login", target=self.users["officer"])
         AuditLog.record(self.users["eng_sw"], "auth.login", target=self.users["eng_sw"])
-        tracked = self.get("officer", "/api/admin/stats/").json()["tracked"]
+        tracked = self.get("chief", "/api/admin/stats/").json()["tracked"]
         self.assertEqual(tracked["accounts"], ["officer", "lead_all"])
         rows = [(e["username"], e["allowed"]) for e in tracked["events"]]
         self.assertEqual(rows, [("officer", True), ("lead_all", False)])  # newest first; others left out
@@ -275,7 +292,7 @@ class StatsTests(DemoWorldTestCase):
         self.assertEqual(tracked["events"][1]["location"], "")  # local address: no lookup
         # A failed try names the account only for test logins.
         self.assertFalse(AuditLog.objects.filter(action="auth.login", target_id="eng_ee").exists())
-        audit = self.get("officer", "/api/admin/audit/?action=auth.login").json()["results"]
+        audit = self.get("chief", "/api/admin/audit/?action=auth.login").json()["results"]
         self.assertEqual(sum(e["tracked"] for e in audit), 2)
 
     def test_sign_ins_failures_and_sign_ups_per_day(self):
@@ -286,7 +303,7 @@ class StatsTests(DemoWorldTestCase):
         AuditLog.record(self.users["eng_sw"], "auth.login", target=self.users["eng_sw"])
         AuditLog.record(self.users["eng_sw"], "auth.login", target=self.users["eng_sw"])
         AuditLog.record(self.users["newhire"], "auth.register", target=self.users["newhire"])
-        data = self.get("officer", "/api/admin/stats/?days=7").json()
+        data = self.get("chief", "/api/admin/stats/?days=7").json()
         activity = data["activity"]
         self.assertEqual(len(activity["daily"]), 7)
         self.assertEqual(activity["daily"][0]["date"], timezone.now().date().isoformat())  # newest first
@@ -301,8 +318,8 @@ class StatsTests(DemoWorldTestCase):
         AuditLog.record(self.users["eng_sw"], "auth.login", target=self.users["eng_sw"])
         # Audit rows are append-only, so move the clock forward instead of backdating the row.
         with mock.patch("core.admin_views.timezone.now", return_value=timezone.now() + timedelta(days=8)):
-            data = self.get("officer", "/api/admin/stats/?days=7").json()
+            data = self.get("chief", "/api/admin/stats/?days=7").json()
         self.assertEqual(data["activity"]["logins"], 0)
 
     def test_bad_window(self):
-        self.assertEqual(self.get("officer", "/api/admin/stats/?days=5").status_code, 400)
+        self.assertEqual(self.get("chief", "/api/admin/stats/?days=5").status_code, 400)

@@ -58,7 +58,17 @@ class Command(BaseCommand):
             validate_password(password)
         except ValidationError as exc:
             raise CommandError(" ".join(exc.messages)) from exc
-        return {name: password for name in demo.USERS}
+        passwords = {name: password for name in demo.USERS}
+        # chief, the private officer, gets its own password so the shared test logins can't sign in as it.
+        chief = os.environ.get("CHIEF_PASSWORD", "")
+        if not chief or chief in demo.DEMO_PASSWORDS or chief == password:
+            raise CommandError("Set CHIEF_PASSWORD (not a demo password or SEED_PASSWORD) when DJANGO_DEBUG is off.")
+        try:
+            validate_password(chief)
+        except ValidationError as exc:
+            raise CommandError(" ".join(exc.messages)) from exc
+        passwords["chief"] = chief
+        return passwords
 
     def build(self, passwords):
         projects, teams, sections = {}, {}, {}

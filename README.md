@@ -21,7 +21,8 @@ Open http://127.0.0.1:8000. `npm run demo` rebuilds the demo world every time it
 
 | Login | Password | Role | Clearance | Read into | Teams |
 |---|---|---|---|---|---|
-| `officer` | `Demo-Officer-1` | Security Officer | L2 | none | none |
+| `officer` | `Demo-Officer-1` | Security Officer (shared test login) | L2 | none | none |
+| `chief` | `Demo-Chief-1` | Security Officer (private; the only one that sees Stats and Audit) | L3 | none | none |
 | `lead_ars` | `Demo-Lead-1` | Project Lead | L3 | ARS | (Leads see all sections) |
 | `lead_arc` | `Demo-Lead-2` | Project Lead | L3 | ARC | (Leads see all sections) |
 | `lead_all` | `Demo-Lead-3` | Project Lead | L3 | ARS, ARC | (sees every document) |
@@ -64,7 +65,7 @@ No virtual environment to activate: `scripts/run.mjs` finds `.venv` on Windows, 
 | 14 | Read-ins: Leads request, the Security Officer approves, sets expiry or revokes | Read-ins page, `/api/read-ins/` |
 | 15 | Administration: users, roles, clearance and teams; audit log with filters and CSV export | Users and Audit pages, `/api/admin/` |
 
-Also: file previews (image, PDF, CSV, text and source), and a Stats page for the Security Officer (accounts, sign-ins, sign-ups). Sign-ins on the shared test logins `officer` and `lead_all` (set with `TRACKED_ACCOUNTS`) are highlighted on Stats and in the audit log with time, rough location, IP address and browser. The location comes from ipapi.co, looked up only for those accounts and cached for a day; `GEO_LOOKUP=0` turns it off.
+Also: file previews (image, PDF, CSV, text and source), and a Stats page for the Security Officer (accounts, sign-ins, sign-ups). The shared test logins `officer` and `lead_all` (set with `TRACKED_ACCOUNTS`) can't open Stats or the audit log, or change a Security Officer's account. Their sign-ins are highlighted on both pages for `chief`, with time, rough location, IP address and browser. The location comes from ipapi.co, looked up only for those accounts and cached for a day; `GEO_LOOKUP=0` turns it off.
 
 ## Stack
 
@@ -89,7 +90,8 @@ The rule lives only in `backend/core/policy.py`; `Document.objects.visible_to(us
 
 `render.yaml` is a Render Blueprint. In Render: **New → Blueprint**, pick this repository, and fill in two values:
 
-- `SEED_PASSWORD`: one strong password for the seven demo accounts on the live site. The README passwords above only work locally.
+- `SEED_PASSWORD`: one strong password for the demo accounts on the live site. The README passwords above only work locally.
+- `CHIEF_PASSWORD`: a different strong password for `chief`, so people given the shared test logins can't sign in as it.
 - `UMAMI_WEBSITE_ID`: from Umami Cloud (**Websites → Add website**). Leave it empty to turn analytics off.
 
 Render builds with `pip`, runs migrations, seeds the demo world if the database is empty, and serves with gunicorn on `https://<name>.onrender.com`. The site's own host name is picked up from Render, and `DJANGO_SECRET_KEY` is generated. The free plan has no persistent disk: each restart (a deploy, or waking after about 15 idle minutes) starts a fresh demo world, so accounts made on the live site don't last.

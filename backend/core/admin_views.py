@@ -17,7 +17,7 @@ from rest_framework.response import Response
 
 from core.geo import location_for
 from core.models import AuditLog, Clearance, ReadIn, Role, Team, User, browser_label
-from core.permissions import IsSecurityOfficer
+from core.permissions import CanViewMetrics, IsSecurityOfficer
 from core.serializers import AdminUserSerializer, AdminUserUpdateSerializer, AuditLogSerializer
 
 AUDIT_PAGE_SIZE = 50
@@ -35,6 +35,9 @@ def users_queryset():
         Prefetch("teams", queryset=Team.objects.select_related("project")),
         Prefetch("read_ins", queryset=active, to_attr="active_read_in_list"),
     )
+
+
+SHARED_LOGIN_SO = "Shared test logins can't change a Security Officer's account or read-ins."
 
 
 @api_view(["GET"])
@@ -57,6 +60,9 @@ def user(request, pk):
             {"detail": "You can't change your own role, clearance or teams. Ask another Security Officer."},
             status=status.HTTP_403_FORBIDDEN,
         )
+    if officer.is_test_login and person.is_security_officer:
+        AuditLog.record(officer, "user.update", target=person, allowed=False, request=request)
+        return Response({"detail": SHARED_LOGIN_SO}, status=status.HTTP_403_FORBIDDEN)
     serializer = AdminUserUpdateSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     data = serializer.validated_data
@@ -114,7 +120,7 @@ def filtered_audit(params):
 
 
 @api_view(["GET"])
-@permission_classes([IsSecurityOfficer])
+@permission_classes([CanViewMetrics])
 def audit(request):
     qs, errors = filtered_audit(request.query_params)
     page_param = request.query_params.get("page", "1")
@@ -150,7 +156,7 @@ class Echo:
 
 
 @api_view(["GET"])
-@permission_classes([IsSecurityOfficer])
+@permission_classes([CanViewMetrics])
 def audit_export(request):
     qs, errors = filtered_audit(request.query_params)
     if errors:
@@ -184,7 +190,7 @@ STATS_WINDOWS = (7, 30, 90)
 
 
 @api_view(["GET"])
-@permission_classes([IsSecurityOfficer])
+@permission_classes([CanViewMetrics])
 def stats(request):
     """Account numbers plus sign-in and sign-up counts per UTC day, all from User rows and the audit log."""
     days_param = request.query_params.get("days", "30")

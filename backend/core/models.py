@@ -36,6 +36,16 @@ class User(AbstractUser):
     def is_security_officer(self):
         return self.role == Role.SECURITY_OFFICER
 
+    @property
+    def is_test_login(self):
+        """A shared login handed out for testing (settings.TRACKED_ACCOUNTS); its sign-ins are tracked."""
+        return self.username in settings.TRACKED_ACCOUNTS
+
+    @property
+    def can_view_metrics(self):
+        """Stats and the audit log: Security Officers, except shared test logins (they would see who used them)."""
+        return self.is_security_officer and not self.is_test_login
+
 
 class Project(models.Model):
     code = models.CharField(

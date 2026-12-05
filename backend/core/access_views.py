@@ -14,6 +14,7 @@ from core.permissions import IsLeadOrSecurityOfficer, IsSecurityOfficer
 from core.serializers import ReadInRequestSerializer, ReadInSerializer, ReadInUpdateSerializer
 
 OWN_READ_IN = "You can't approve, revoke or change your own read-ins."
+SHARED_LOGIN_SO = "Shared test logins can't change a Security Officer's account or read-ins."
 
 
 def led_projects(user):
@@ -86,6 +87,9 @@ def read_in(request, pk):
     if item.user_id == officer.id:
         AuditLog.record(officer, audit_action, target=item, allowed=False, request=request)
         return Response({"detail": OWN_READ_IN}, status=status.HTTP_403_FORBIDDEN)
+    if officer.is_test_login and item.user.is_security_officer:
+        AuditLog.record(officer, audit_action, target=item, allowed=False, request=request)
+        return Response({"detail": SHARED_LOGIN_SO}, status=status.HTTP_403_FORBIDDEN)
 
     now = timezone.now()
     if action == "approve":

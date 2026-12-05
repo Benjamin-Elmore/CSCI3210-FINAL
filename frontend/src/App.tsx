@@ -31,8 +31,8 @@ export default function App() {
         <Route path="documents/:id/revisions/:number" element={<RequireAuth><History /></RequireAuth>} />
         <Route path="read-ins" element={<RequireAuth roles={['lead', 'security_officer']}><ReadIns /></RequireAuth>} />
         <Route path="admin/users" element={<RequireAuth roles={['security_officer']}><Users /></RequireAuth>} />
-        <Route path="admin/stats" element={<RequireAuth roles={['security_officer']}><StatsPage /></RequireAuth>} />
-        <Route path="admin/audit" element={<RequireAuth roles={['security_officer']}><Audit /></RequireAuth>} />
+        <Route path="admin/stats" element={<RequireAuth roles={['security_officer']} metrics><StatsPage /></RequireAuth>} />
+        <Route path="admin/audit" element={<RequireAuth roles={['security_officer']} metrics><Audit /></RequireAuth>} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
