@@ -206,6 +206,8 @@ export interface DocFile {
   uploaded_by: string;
   created_at: string;
   can_delete: boolean;
+  /** Signed 10-minute link to the bytes (an <img>/<iframe> can't send the sign-in header). */
+  content_url: string;
 }
 
 export interface FileList {
@@ -216,6 +218,11 @@ export interface FileList {
 }
 
 export type FieldErrors = Record<string, string[]>;
+
+interface SignedIn {
+  token: string;
+  user: Me;
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -228,10 +235,37 @@ export class ApiError extends Error {
   }
 }
 
-function csrfToken(): string {
-  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-  return match?.[1] ? decodeURIComponent(match[1]) : '';
+// Where the API lives. Empty = this same site (python run.py); the GitHub Pages build sets the Render URL.
+const API_ORIGIN = (import.meta.env.VITE_BACKEND_ORIGIN ?? '').replace(/\/$/, '');
+
+/** Full URL for an API path the server gave us (e.g. a file's content_url). */
+export function apiUrl(path: string): string {
+  return `${API_ORIGIN}${path}`;
 }
+
+// Sign-in token. Kept in localStorage so it survives a reload; sent only in the Authorization header, which
+// a page on another site can't make the browser add (so no CSRF token is needed). Expires on the server.
+const TOKEN_KEY = 'compartment.token';
+
+function getToken(): string {
+  try {
+    return localStorage.getItem(TOKEN_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function setToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Storage blocked (private mode): the sign-in lasts until the page is closed.
+  }
+  memoryToken = token ?? '';
+}
+
+let memoryToken = '';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -245,8 +279,6 @@ function statusMessage(status: number): string {
   return 'Something went wrong. Try again.';
 }
 
-// DRF's answer when the session cookie has expired or is gone.
-const NOT_SIGNED_IN = 'Authentication credentials were not provided.';
 let signedOutHandler: (() => void) | null = null;
 
 /** AuthProvider registers this so an expired session signs the user out everywhere. */
@@ -256,7 +288,9 @@ export function onSignedOut(handler: (() => void) | null) {
 
 function toError(status: number, body: unknown): ApiError {
   if (status === 429) return new ApiError(status, 'Too many attempts. Wait a minute and try again.');
-  if (status === 403 && isRecord(body) && body.detail === NOT_SIGNED_IN) {
+  if (status === 401) {
+    // Missing, expired or revoked token: forget it and sign out everywhere.
+    setToken(null);
     signedOutHandler?.();
     return new ApiError(status, 'Your session ended. Sign in again.');
   }
@@ -277,16 +311,17 @@ type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (method !== 'GET') headers['X-CSRFToken'] = csrfToken();
+  const token = getToken() || memoryToken;
+  if (token) headers.Authorization = `Bearer ${token}`;
   // FormData (file uploads) sets its own multipart Content-Type with the boundary.
   const isForm = body instanceof FormData;
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
   let response: Response;
   try {
-    response = await fetch(`/api/${path}`, {
+    response = await fetch(apiUrl(`/api/${path}`), {
       method,
       headers,
-      credentials: 'same-origin',
+      credentials: 'omit',
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch {
@@ -306,12 +341,33 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
 }
 
 export const api = {
-  session: () => request<{ user: Me | null }>('GET', 'auth/session/'),
+  session: async () => {
+    // No token: nobody is signed in. Still asks, so a sleeping free-plan server starts waking up.
+    if (!getToken() && !memoryToken) {
+      await request<{ user: Me | null }>('GET', 'auth/session/').catch(() => null);
+      return { user: null };
+    }
+    return request<{ user: Me | null }>('GET', 'auth/session/');
+  },
   me: () => request<Me>('GET', 'me/'),
   updateBio: (bio: string) => request<Me>('PATCH', 'me/', { bio }),
-  login: (username: string, password: string) => request<Me>('POST', 'auth/login/', { username, password }),
-  register: (username: string, password: string) => request<Me>('POST', 'auth/register/', { username, password }),
-  logout: () => request<null>('POST', 'auth/logout/', {}),
+  login: async (username: string, password: string) => {
+    const result = await request<SignedIn>('POST', 'auth/login/', { username, password });
+    setToken(result.token);
+    return result.user;
+  },
+  register: async (username: string, password: string) => {
+    const result = await request<SignedIn>('POST', 'auth/register/', { username, password });
+    setToken(result.token);
+    return result.user;
+  },
+  logout: async () => {
+    try {
+      await request<null>('POST', 'auth/logout/', {});
+    } finally {
+      setToken(null);
+    }
+  },
   projects: () => request<ProjectAccess[]>('GET', 'projects/'),
   documents: (filters: URLSearchParams) => {
     const query = filters.toString();
@@ -337,8 +393,8 @@ export const api = {
   },
   deleteFile: (id: string, fileId: number) =>
     request<null>('DELETE', `documents/${encodeURIComponent(id)}/files/${fileId}/`),
-  fileText: async (id: string, fileId: string): Promise<string> => {
-    const response = await fetch(fileContentUrl(id, fileId), { credentials: 'same-origin' });
+  fileText: async (file: DocFile): Promise<string> => {
+    const response = await fetch(fileUrl(file), { credentials: 'omit' });
     if (!response.ok) throw new ApiError(response.status, `Could not load the file. ${statusMessage(response.status)}`);
     return response.text();
   },
@@ -357,9 +413,10 @@ export const api = {
   },
 };
 
-export function fileContentUrl(id: string | number, fileId: string | number, download = false): string {
-  const base = `/api/documents/${encodeURIComponent(String(id))}/files/${encodeURIComponent(String(fileId))}/content/`;
-  return download ? `${base}?download=1` : base;
+/** The file's signed link on the API host; download=true asks the server to send it as an attachment. */
+export function fileUrl(file: DocFile, download = false): string {
+  const url = apiUrl(file.content_url);
+  return download ? `${url}&download=1` : url;
 }
 
 export function formatSize(bytes: number): string {

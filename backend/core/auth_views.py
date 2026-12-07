@@ -1,13 +1,12 @@
 from django.conf import settings
-from django.contrib.auth import authenticate, login, logout
-from django.middleware.csrf import get_token
+from django.contrib.auth import authenticate
 from rest_framework import status
-from rest_framework.authentication import SessionAuthentication
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
+from core.authentication import issue_token, revoke_token
 from core.demo import DEMO_PASSWORDS
 from core.models import AuditLog
 from core.serializers import LoginSerializer, MeSerializer, RegisterSerializer
@@ -25,16 +24,16 @@ class AuthRateThrottle(SimpleRateThrottle):
         return self.cache_format % {"scope": self.scope, "ident": self.get_ident(request)}
 
 
-def enforce_csrf(request):
-    # DRF only checks CSRF for logged-in users; login and register need it too (login CSRF).
-    SessionAuthentication().enforce_csrf(request)
+def signed_in(user, request, status_code=status.HTTP_200_OK):
+    """The new token (the page keeps it and sends it as "Authorization: Bearer <token>") and the profile."""
+    return Response({"token": issue_token(user), "user": MeSerializer(user).data}, status=status_code)
 
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def session(request):
-    """Who is signed in (or null), and the CSRF cookie. Always 200, so a signed-out visit logs no error."""
-    get_token(request)
+    """Who the token belongs to, or null. Always 200 for no token, so a signed-out visit logs no error;
+    an expired token is a 401, which tells the page to forget it."""
     user = request.user if request.user.is_authenticated else None
     return Response({"user": MeSerializer(user).data if user else None})
 
@@ -43,20 +42,17 @@ def session(request):
 @permission_classes([AllowAny])
 @throttle_classes([AuthRateThrottle])
 def register(request):
-    enforce_csrf(request)
     serializer = RegisterSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     user = serializer.save()
-    login(request, user)
     AuditLog.record(user, "auth.register", target=user, request=request)
-    return Response(MeSerializer(user).data, status=status.HTTP_201_CREATED)
+    return signed_in(user, request, status.HTTP_201_CREATED)
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
 @throttle_classes([AuthRateThrottle])
 def login_view(request):
-    enforce_csrf(request)
     serializer = LoginSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
     username = serializer.validated_data["username"]
@@ -65,18 +61,16 @@ def login_view(request):
     if user is None or (not settings.DEBUG and password in DEMO_PASSWORDS):
         AuditLog.record(None, "auth.login", allowed=False, request=request)
         return Response({"detail": INVALID_LOGIN}, status=status.HTTP_400_BAD_REQUEST)
-    login(request, user)  # also rotates the session key and CSRF token
     AuditLog.record(user, "auth.login", target=user, request=request)
-    return Response(MeSerializer(user).data)
+    return signed_in(user, request)
 
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def logout_view(request):
-    enforce_csrf(request)
     if request.user.is_authenticated:
         AuditLog.record(request.user, "auth.logout", target=request.user, request=request)
-    logout(request)  # flushes the session; the session cookie is deleted on the response
+        revoke_token(request.auth)  # this sign-in only; the same login elsewhere stays signed in
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 

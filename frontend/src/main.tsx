@@ -10,7 +10,8 @@ if (!root) throw new Error('Missing #root element');
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
+    {/* On GitHub Pages the app lives under /CSCI3210-FINAL/; locally it is at the site root. */}
+    <BrowserRouter basename={import.meta.env.VITE_BASE_PATH ?? '/'}>
       <AuthProvider>
         <ToastProvider>
           <App />

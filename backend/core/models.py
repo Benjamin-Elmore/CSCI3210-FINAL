@@ -323,3 +323,16 @@ def client_ip(request):
     except ValidationError:
         return None
     return ip
+
+
+class ApiToken(models.Model):
+    """A sign-in token. The browser keeps the raw key; only its SHA-256 is stored, so a database leak
+    can't be replayed. Each sign-in gets its own token, so shared test logins don't sign each other out."""
+
+    key_hash = models.CharField(max_length=64, unique=True)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="api_tokens")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+
+    def __str__(self):
+        return f"token for {self.user} until {self.expires_at:%Y-%m-%d %H:%M}"

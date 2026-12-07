@@ -60,7 +60,7 @@ def ensure_venv():
 # Settings for the live site or a .env file; none of them apply to a local run.
 DEPLOY_SETTINGS = (
     "DATABASE_URL", "MEDIA_ROOT", "SEED_PASSWORD", "CHIEF_PASSWORD", "TEST_LOGINS",
-    "UMAMI_WEBSITE_ID", "UMAMI_SCRIPT_URL", "RENDER_EXTERNAL_HOSTNAME",
+    "UMAMI_WEBSITE_ID", "UMAMI_SCRIPT_URL", "RENDER_EXTERNAL_HOSTNAME", "CORS_ALLOWED_ORIGINS", "FRONTEND_URL",
 )
 
 

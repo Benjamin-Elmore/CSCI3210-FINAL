@@ -2,6 +2,8 @@
 
 Engineering-documentation library with clearance levels and per-person project read-ins (need-to-know). CSCI 3210 final project, demoed with real CBU Robotics firmware documentation (Arsenal V2 and ARC). Clearance levels and access assignments are invented for the demo.
 
+**Live site:** https://benjamin-elmore.github.io/CSCI3210-FINAL/ (frontend on GitHub Pages; the API runs on Render's free plan at https://compartment.onrender.com, so the first visit after about 15 idle minutes takes up to a minute while it wakes up).
+
 ## Run locally
 
 Prerequisite: **Python 3.12+**. Nothing else (no Node, no database server, no `.env`).
@@ -61,8 +63,8 @@ No virtual environment to activate: `scripts/run.mjs` finds `.venv` on Windows, 
 | # | Feature | Where |
 |---|---|---|
 | 1 | Register an account (validated username and password; new accounts start as L0 Engineers; rate-limited) | Register page, `POST /api/auth/register/` |
-| 2 | Sign in with a session cookie (rate-limited to 5 tries a minute) | Sign-in page, `POST /api/auth/login/` |
-| 3 | Sign out (session flushed) | Header, `POST /api/auth/logout/` |
+| 2 | Sign in with a bearer token (stored hashed, expires after 8 hours; rate-limited to 5 tries a minute) | Sign-in page, `POST /api/auth/login/` |
+| 3 | Sign out (that sign-in's token is deleted) | Header, `POST /api/auth/logout/` |
 | 4 | Roles and clearance: Engineer, Project Lead, Security Officer; L0 to L3 | `core/policy.py`, `core/permissions.py` |
 | 5 | Profile: role, clearance, active read-ins, editable bio | Profile page, `/api/me/` |
 | 6 | Create a document in Markdown (cleaned server-side); add files on its page | New document, `POST /api/documents/` |
@@ -80,7 +82,7 @@ Also: file previews (image, PDF, CSV, text and source), and a Stats page for the
 
 ## Stack
 
-Django 5.2 + Django REST Framework, React 19 + TypeScript (strict) + Vite. SQLite by default, Postgres when `DATABASE_URL` is set. Django serves both the API and the built frontend from one origin.
+Django 5.2 + Django REST Framework, React 19 + TypeScript (strict) + Vite. SQLite by default, Postgres when `DATABASE_URL` is set. Locally, Django serves both the API and the built frontend from one origin. Live, the frontend is on GitHub Pages and calls the API on Render.
 
 ## Access rule
 
@@ -91,23 +93,27 @@ The rule lives only in `backend/core/policy.py`; `Document.objects.visible_to(us
 ## Security notes
 
 - Secrets come from `.env` (see `.env.example`); `.env` is never committed. With `DJANGO_DEBUG` off, the app refuses to start without `DJANGO_SECRET_KEY`.
-- Content Security Policy with no inline scripts or styles, `X-Frame-Options: DENY`, `nosniff`, same-origin referrer policy.
+- Sign-in is a bearer token, not a cookie, because the live frontend (GitHub Pages) and API (Render) are different sites. Each sign-in gets its own random token; only its SHA-256 is stored, it expires after 8 hours, and signing out deletes it. The page sends it in the `Authorization` header, which another site can't make the browser add, so there is no CSRF risk and no CSRF token.
+- CORS: only the GitHub Pages origin may call the API from a browser (`CORS_ALLOWED_ORIGINS`), without cookies.
+- File previews and downloads use signed links that name the user, document and file and expire after 10 minutes (an `<img>` or `<iframe>` can't send a header). The access rule is checked again on every fetch, so a link stops working as soon as access does.
+- Content Security Policy with no inline scripts or styles (a header from Django; a `<meta>` tag in the Pages build), `X-Frame-Options: DENY`, `nosniff`, same-origin referrer policy.
 - Markdown is rendered to HTML on save and cleaned with an allowlist (bleach): raw HTML, event handlers and `javascript:` links are dropped.
 - The audit log is append-only: the model refuses to update or delete rows.
 - Files: allowlisted types only (images, PDF, CSV, text/source), max 10 MB, and the bytes must match the extension. Stored under random names outside any public URL; every download goes through the document's access rule, is logged, and is sent `no-store`. Text is always served as `text/plain`, never HTML. Audit CSV export escapes spreadsheet formulas.
-- Production: HTTPS redirect, HSTS, secure cookies. `npm run check` runs Django's `check --deploy` against production settings.
+- Production: HTTPS redirect, HSTS (GitHub Pages also serves HTTPS only). `npm run check` runs Django's `check --deploy` against production settings.
 
-## Deploy (Render, HTTPS)
+## Deploy (Render API + GitHub Pages frontend, HTTPS)
 
-`render.yaml` is a Render Blueprint. In Render: **New → Blueprint**, pick this repository, and fill in two values:
+**API on Render.** `render.yaml` is a Render Blueprint. In Render: **New → Blueprint**, pick this repository, and fill in two values:
 
 - `SEED_PASSWORD`: one strong password for the demo accounts on the live site. The README passwords above only work locally.
 - `CHIEF_PASSWORD`: a different strong password for the private Security Officer account (the only one that sees Stats and Audit), so people given the test logins can't sign in as it.
-- `UMAMI_WEBSITE_ID`: from Umami Cloud (**Websites → Add website**). Leave it empty to turn analytics off.
 
-Render builds with `pip`, runs migrations, seeds the demo world if the database is empty, and serves with gunicorn on `https://<name>.onrender.com`. The site's own host name is picked up from Render, and `DJANGO_SECRET_KEY` is generated. The free plan has no persistent disk: each restart (a deploy, or waking after about 15 idle minutes) starts a fresh demo world, so accounts made on the live site don't last.
+Render builds with `pip`, runs migrations, seeds the demo world if the database is empty, and serves with gunicorn on `https://<name>.onrender.com`. The site's own host name is picked up from Render, and `DJANGO_SECRET_KEY` is generated. `CORS_ALLOWED_ORIGINS` lets only the Pages site call the API, and `FRONTEND_URL` sends page visits on the Render host to the Pages site. The free plan has no persistent disk: each restart (a deploy, or waking after about 15 idle minutes) starts a fresh demo world, so accounts made on the live site don't last.
 
-Analytics: Umami counts page views without cookies. The script tag is only added when `UMAMI_WEBSITE_ID` is set, and the Content Security Policy then allows only that script's origin.
+**Frontend on GitHub Pages.** `.github/workflows/pages.yml` builds the frontend on every push to `main` and publishes it to `https://benjamin-elmore.github.io/CSCI3210-FINAL/` (Settings → Pages → Source: **GitHub Actions**). It points the app at `https://compartment.onrender.com`; to use another API, set the repository variable `VITE_BACKEND_ORIGIN` (Settings → Secrets and variables → Actions → Variables) to its `https://` origin with no trailing slash, and add the Pages origin to that API's `CORS_ALLOWED_ORIGINS`.
+
+Analytics: Umami counts page views without cookies. Set the repository variable `VITE_UMAMI_WEBSITE_ID` to the Website ID from Umami Cloud (**Websites → Add website**, domain `benjamin-elmore.github.io`); the Pages build then adds the script tag, and its Content Security Policy allows only that script's origin. Unset = no analytics.
 
 ## AI assistance
 

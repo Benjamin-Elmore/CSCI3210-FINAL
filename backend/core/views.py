@@ -1,8 +1,7 @@
 from django.conf import settings
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.utils.html import format_html
 from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -19,8 +18,10 @@ def api_not_found(request):
 
 
 @never_cache
-@ensure_csrf_cookie
 def spa(request):
+    if settings.FRONTEND_URL:
+        # Live site: the frontend is on GitHub Pages, so a page visit to the API host goes there instead.
+        return HttpResponseRedirect(settings.FRONTEND_URL.rstrip("/") + "/" + request.path.lstrip("/"))
     index = settings.FRONTEND_DIST / "index.html"
     if not index.exists():
         return HttpResponse(

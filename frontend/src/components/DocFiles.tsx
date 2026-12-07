@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
-import { ApiError, api, fileContentUrl, formatDate, formatSize, type DocFile } from '../api';
+import { ApiError, api, fileUrl, formatDate, formatSize, type DocFile } from '../api';
 import { useLoad } from '../useLoad';
 import ConfirmDialog from './ConfirmDialog';
 import Loading from './Loading';
@@ -88,7 +88,7 @@ export default function DocFiles({ docId, onCountChange }: { docId: string; onCo
                     <td data-label="Added"><span>{f.uploaded_by}<br /><span className="meta mono">{formatDate(f.created_at)}</span></span></td>
                     <td data-label="Actions">
                       <div className="button-row button-row--tight">
-                        <a className="button button--quiet" href={fileContentUrl(docId, f.id, true)} download
+                        <a className="button button--quiet" href={fileUrl(f, true)} download
                           aria-label={`Download ${f.name}`}>Download</a>
                         {f.can_delete && (
                           <button className="button button--quiet" type="button" onClick={() => { setRemoving(f); setRemoveError(''); }}

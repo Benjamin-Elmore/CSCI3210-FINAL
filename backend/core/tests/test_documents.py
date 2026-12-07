@@ -6,6 +6,7 @@ from django.core.management import call_command
 from django.test import Client, TestCase, override_settings
 
 from core.models import AuditLog, Document, Section, User
+from core.tests.helpers import sign_in
 
 # Uploaded files from any test go to a throwaway folder, never backend/media.
 TEST_MEDIA = tempfile.mkdtemp(prefix="compartment-test-media-")
@@ -31,7 +32,7 @@ class DemoWorldTestCase(TestCase):
         return Section.objects.get(project__code=project, name=name)
 
     def as_user(self, username):
-        self.client.force_login(self.users[username])
+        sign_in(self.client, self.users[username])
         return self.client
 
     def get(self, username, url):
@@ -55,7 +56,7 @@ class LibraryTests(DemoWorldTestCase):
         self.assertEqual(len(self.ids("officer")), 7)  # Security Officer: L0 only
 
     def test_anonymous_gets_nothing(self):
-        self.assertEqual(Client().get("/api/documents/").status_code, 403)
+        self.assertEqual(Client().get("/api/documents/").status_code, 401)
 
     def test_search_matches_title_number_and_body_within_policy(self):
         loop = self.doc("Sensor Framework Overview")

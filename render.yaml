@@ -1,4 +1,5 @@
-# Render Blueprint: Render -> New -> Blueprint -> pick this repo. Free plan, HTTPS on <name>.onrender.com.
+# Render Blueprint for the API: Render -> New -> Blueprint -> pick this repo. Free plan, HTTPS on <name>.onrender.com.
+# The frontend is on GitHub Pages; see .github/workflows/pages.yml.
 # The free plan has no persistent disk, so every restart (deploy, or waking after ~15 idle minutes) starts
 # from a fresh SQLite database and re-seeds the demo world. That is fine for a demo.
 services:
@@ -27,6 +28,9 @@ services:
       # A different password for chief, the private Security Officer (the only one that sees Stats and Audit).
       - key: CHIEF_PASSWORD
         sync: false
-      # From Umami Cloud -> Websites -> Add website. Leave empty to turn analytics off.
-      - key: UMAMI_WEBSITE_ID
-        sync: false
+      # The frontend runs on GitHub Pages (.github/workflows/pages.yml). Only that site may call the API from a
+      # browser, and page visits to this host are sent there. Analytics are set on the Pages build instead.
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://benjamin-elmore.github.io
+      - key: FRONTEND_URL
+        value: https://benjamin-elmore.github.io/CSCI3210-FINAL/

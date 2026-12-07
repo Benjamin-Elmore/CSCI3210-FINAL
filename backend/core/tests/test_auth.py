@@ -1,3 +1,4 @@
+import hashlib
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -7,8 +8,9 @@ from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
-from core.models import AuditLog, Clearance, Project, ReadIn, Role, Team, User
+from core.models import ApiToken, AuditLog, Clearance, Project, ReadIn, Role, Team, User
 from core.permissions import IsLead, IsLeadOrSecurityOfficer, IsSecurityOfficer
+from core.tests.helpers import sign_in
 
 GOOD_PASSWORD = "Tangent-Orbit-42"
 
@@ -29,8 +31,10 @@ class RegisterTests(AuthTestCase):
         self.assertEqual((user.role, user.clearance), (Role.ENGINEER, Clearance.L0))
         self.assertNotEqual(user.password, GOOD_PASSWORD)
         self.assertTrue(user.check_password(GOOD_PASSWORD))
-        self.assertEqual(response.json()["read_ins"], [])
-        self.assertEqual(self.client.get("/api/me/").json()["username"], "new_eng")
+        self.assertEqual(response.json()["user"]["read_ins"], [])
+        token = response.json()["token"]
+        me = self.client.get("/api/me/", HTTP_AUTHORIZATION=f"Bearer {token}").json()
+        self.assertEqual(me["username"], "new_eng")
         self.assertTrue(AuditLog.objects.filter(action="auth.register", actor=user).exists())
 
     def test_register_ignores_role_and_clearance_in_the_request(self):
@@ -72,14 +76,53 @@ class LoginLogoutTests(AuthTestCase):
         super().setUp()
         self.user = User.objects.create_user("eng", password=GOOD_PASSWORD)
 
-    def test_login_sets_httponly_lax_session_cookie(self):
+    def login(self):
         response = self.post("/api/auth/login/", {"username": "eng", "password": GOOD_PASSWORD})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["username"], "eng")
-        cookie = response.cookies["sessionid"]
-        self.assertTrue(cookie["httponly"])
-        self.assertEqual(cookie["samesite"], "Lax")
+        return response
+
+    def test_login_returns_a_token_stored_only_as_a_hash_and_sets_no_cookie(self):
+        response = self.login()
+        self.assertEqual(response.json()["user"]["username"], "eng")
+        token = response.json()["token"]
+        self.assertGreaterEqual(len(token), 40)
+        self.assertEqual(len(response.cookies), 0)
+        stored = ApiToken.objects.get(user=self.user)
+        self.assertEqual(stored.key_hash, hashlib.sha256(token.encode()).hexdigest())
+        self.assertNotEqual(stored.key_hash, token)
+        self.assertEqual(self.client.get("/api/me/", HTTP_AUTHORIZATION=f"Bearer {token}").status_code, 200)
         self.assertTrue(AuditLog.objects.filter(action="auth.login", actor=self.user, allowed=True).exists())
+
+    def test_each_sign_in_gets_its_own_token(self):
+        first, second = self.login().json()["token"], self.login().json()["token"]
+        self.assertNotEqual(first, second)
+        self.client.post("/api/auth/logout/", HTTP_AUTHORIZATION=f"Bearer {first}")
+        self.assertEqual(self.client.get("/api/me/", HTTP_AUTHORIZATION=f"Bearer {first}").status_code, 401)
+        self.assertEqual(self.client.get("/api/me/", HTTP_AUTHORIZATION=f"Bearer {second}").status_code, 200)
+
+    def test_expired_or_unknown_tokens_get_401_and_a_plain_message(self):
+        token = self.login().json()["token"]
+        ApiToken.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+        for value in (f"Bearer {token}", "Bearer not-a-real-token"):
+            response = self.client.get("/api/me/", HTTP_AUTHORIZATION=value)
+            self.assertEqual(response.status_code, 401)
+            self.assertEqual(response.json()["detail"], "Your session ended. Sign in again.")
+        self.assertEqual(self.client.get("/api/auth/session/").json(), {"user": None})
+
+    @override_settings(CORS_ALLOWED_ORIGINS=["https://pages.example"])
+    def test_only_the_frontend_origin_may_call_the_api_from_a_browser(self):
+        allowed = self.client.options(
+            "/api/auth/login/", HTTP_ORIGIN="https://pages.example",
+            HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+            HTTP_ACCESS_CONTROL_REQUEST_HEADERS="authorization, content-type",
+        )
+        self.assertEqual(allowed["Access-Control-Allow-Origin"], "https://pages.example")
+        self.assertIn("authorization", allowed["Access-Control-Allow-Headers"])
+        self.assertNotIn("Access-Control-Allow-Credentials", allowed)
+        other = self.client.options(
+            "/api/auth/login/", HTTP_ORIGIN="https://evil.example", HTTP_ACCESS_CONTROL_REQUEST_METHOD="POST",
+        )
+        self.assertNotIn("Access-Control-Allow-Origin", other)
 
     def test_failed_logins_share_one_generic_message_and_are_audited(self):
         self.user.is_active = False
@@ -126,37 +169,23 @@ class LoginLogoutTests(AuthTestCase):
             )
         self.assertEqual(AuditLog.objects.get(action="auth.login").ip, "203.0.113.9")
 
-    def test_logout_flushes_session_and_clears_cookie(self):
-        self.post("/api/auth/login/", {"username": "eng", "password": GOOD_PASSWORD})
-        response = self.client.post("/api/auth/logout/")
+    def test_logout_deletes_the_token(self):
+        token = self.login().json()["token"]
+        response = self.client.post("/api/auth/logout/", HTTP_AUTHORIZATION=f"Bearer {token}")
         self.assertEqual(response.status_code, 204)
-        self.assertEqual(response.cookies["sessionid"].value, "")
-        self.assertEqual(self.client.get("/api/me/").status_code, 403)
+        self.assertFalse(ApiToken.objects.exists())
+        self.assertEqual(self.client.get("/api/me/", HTTP_AUTHORIZATION=f"Bearer {token}").status_code, 401)
         logout_entry = AuditLog.objects.get(action="auth.logout", actor=self.user)
         self.assertEqual(logout_entry.target_type, "User")
-
-    def test_login_and_logout_need_a_csrf_token(self):
-        client = Client(enforce_csrf_checks=True)
-        data = {"username": "eng", "password": GOOD_PASSWORD}
-        self.assertEqual(self.post("/api/auth/login/", data, client).status_code, 403)
-        self.assertEqual(client.get("/api/auth/session/").json(), {"user": None})
-        token = client.cookies["csrftoken"].value
-        response = client.post("/api/auth/login/", data, content_type="application/json", HTTP_X_CSRFTOKEN=token)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.post("/api/auth/logout/", {}, client).status_code, 403)
-        token = client.cookies["csrftoken"].value  # rotated on login
-        response = client.post("/api/auth/logout/", {}, content_type="application/json", HTTP_X_CSRFTOKEN=token)
-        self.assertEqual(response.status_code, 204)
-
 
 class ProfileTests(AuthTestCase):
     def setUp(self):
         super().setUp()
         self.user = User.objects.create_user("eng", password=GOOD_PASSWORD, clearance=Clearance.L2)
-        self.client.force_login(self.user)
+        sign_in(self.client, self.user)
 
     def test_me_needs_login(self):
-        self.assertEqual(Client().get("/api/me/").status_code, 403)
+        self.assertEqual(Client().get("/api/me/").status_code, 401)
 
     def test_session_reports_the_signed_in_user(self):
         self.assertEqual(self.client.get("/api/auth/session/").json()["user"]["username"], "eng")

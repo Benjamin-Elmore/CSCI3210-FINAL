@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.staticfiles",
     "rest_framework",
+    "corsheaders",
     "csp",
     "core",
 ]
@@ -50,6 +51,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -98,7 +100,7 @@ MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
 ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["core.authentication.BearerTokenAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
@@ -108,11 +110,22 @@ REST_FRAMEWORK = {
     "NUM_PROXIES": int(os.environ.get("DJANGO_NUM_PROXIES", "0")),
 }
 
-# Session cookie: HttpOnly (Django default), SameSite=Lax. The CSRF cookie stays readable by JS
-# on purpose: the SPA copies it into the X-CSRFToken header, which a cross-site page cannot do.
+# Sign-in is a bearer token (core/authentication.py), not a cookie, because the frontend runs on GitHub Pages,
+# another site. A token lasts 8 hours; a signed file link (for <img>/<iframe> previews) lasts 10 minutes.
+TOKEN_TTL_SECONDS = 60 * 60 * 8
+FILE_LINK_TTL_SECONDS = 60 * 10
+# The API itself sets no cookies. These only matter for Django's own session/CSRF machinery, kept strict.
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
-SESSION_COOKIE_AGE = 60 * 60 * 8
+
+# Which other sites' pages may call the API from the browser (CORS). Only the GitHub Pages frontend, set in
+# render.yaml. Empty locally: run.py serves the frontend from this same origin, which needs no CORS.
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
+CORS_URLS_REGEX = r"^/api/.*$"
+CORS_ALLOW_CREDENTIALS = False  # no cookies cross-site; the token travels in the Authorization header
+# Where the frontend lives when it isn't served by this app (GitHub Pages). Page visits to the API host
+# are sent there. Empty locally.
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "")
 
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"

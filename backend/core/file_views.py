@@ -2,18 +2,17 @@
 every route starts from visible_or_404, so a file on a hidden document is a 404 like the document."""
 
 from csp.constants import SELF
-from csp.decorators import csp_replace
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.http import FileResponse
-from django.views.decorators.clickjacking import xframe_options_sameorigin
 from rest_framework import status
-from rest_framework.decorators import api_view, parser_classes
+from rest_framework.decorators import api_view, authentication_classes, parser_classes
 from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from core import files, policy
+from core.authentication import BearerTokenAuthentication, SignedFileLinkAuthentication
 from core.document_views import denied, visible_or_404
 from core.models import Attachment, AuditLog
 from core.serializers import AttachmentSerializer
@@ -99,10 +98,8 @@ def document_file(request, pk, file_id):
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-# Only this response may be framed, and only by this site, so the PDF preview can sit in an <iframe>.
-@xframe_options_sameorigin
-@csp_replace({"frame-ancestors": [SELF]})
 @api_view(["GET"])
+@authentication_classes([SignedFileLinkAuthentication, BearerTokenAuthentication])
 def file_content(request, pk, file_id):
     """The bytes. Inline for previews (?download=1 forces a download). Never cached: content is classified."""
     download = request.query_params.get("download") == "1"
@@ -121,9 +118,15 @@ def file_content(request, pk, file_id):
         filename=attachment.name,
     )
     response["Cache-Control"] = "private, no-store"
+    # Only this response may be framed, by this site and the frontend's (GitHub Pages), so previews can sit in
+    # an <iframe>. CSP frame-ancestors decides; X-Frame-Options can't name another site, so it is dropped.
+    response.xframe_options_exempt = True
+    response._csp_replace = {"frame-ancestors": [SELF, *settings.CORS_ALLOWED_ORIGINS]}
     if attachment.kind == files.PDF and not download:
         # Chrome's built-in PDF viewer runs inside the PDF response and is blocked by any CSP that sets
         # default-src/object-src, so inline PDFs go out without one. Upload checks guarantee these bytes start
         # with %PDF-, the content type is fixed to application/pdf, and nosniff stops reinterpretation.
+        # Even a lone frame-ancestors blanks the viewer, and X-Frame-Options can't name the Pages site, so these
+        # can be framed anywhere; the link is signed for one user and one file and dies after 10 minutes.
         response._csp_exempt = True
     return response

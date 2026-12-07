@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router';
-import { api, fileContentUrl, formatDate, formatSize, type DocFile } from '../api';
+import { api, fileUrl, formatDate, formatSize, type DocFile } from '../api';
 import Banner from '../components/Banner';
 import Loading from '../components/Loading';
 import { useLoad } from '../useLoad';
@@ -32,8 +32,8 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-function TextPreview({ docId, file }: { docId: string; file: DocFile }) {
-  const text = useLoad(() => api.fileText(docId, String(file.id)), `text-${file.id}`);
+function TextPreview({ file }: { file: DocFile }) {
+  const text = useLoad(() => api.fileText(file), `text-${file.id}`);
   if (text.loading) return <Loading label="Loading file" />;
   if (text.error || text.data === null) return <p className="alert alert--error" role="alert">{text.error?.message ?? 'Could not load.'}</p>;
   const cut = text.data.length > TEXT_LIMIT;
@@ -66,8 +66,8 @@ function TextPreview({ docId, file }: { docId: string; file: DocFile }) {
   );
 }
 
-function Preview({ docId, file }: { docId: string; file: DocFile }) {
-  const src = fileContentUrl(docId, file.id);
+function Preview({ file }: { file: DocFile }) {
+  const src = fileUrl(file);
   if (file.kind === 'image') return <img className="file-image" src={src} alt={file.name} />;
   if (file.kind === 'pdf') {
     return (
@@ -77,7 +77,7 @@ function Preview({ docId, file }: { docId: string; file: DocFile }) {
       </>
     );
   }
-  return <TextPreview docId={docId} file={file} />;
+  return <TextPreview file={file} />;
 }
 
 export default function FilePage() {
@@ -104,10 +104,10 @@ export default function FilePage() {
         <p className="meta">{f.kind_label}, {formatSize(f.size)}. Added by {f.uploaded_by}, {formatDate(f.created_at)}.</p>
       </div>
       <div className="button-row">
-        <a className="button" href={fileContentUrl(d.id, f.id, true)} download>Download</a>
+        <a className="button" href={fileUrl(f, true)} download>Download</a>
       </div>
       <div className="file-preview">
-        <Preview docId={id} file={f} />
+        <Preview file={f} />
       </div>
       <Banner level={d.classification} label={d.classification_label} />
     </article>

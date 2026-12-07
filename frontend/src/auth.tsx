@@ -16,7 +16,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    // Also sets the CSRF cookie, which matters when the page came from the Vite dev server.
+    // Checks the saved sign-in token, if any. The first call also wakes a sleeping free-plan server.
     api.session()
       .then(({ user: me }) => { if (!cancelled) setUser(me); })
       .catch(() => { if (!cancelled) setUser(null); })

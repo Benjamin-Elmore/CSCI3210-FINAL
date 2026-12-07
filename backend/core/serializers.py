@@ -4,6 +4,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from core import policy
+from core.authentication import sign_file_link
 from core.models import (
     Attachment,
     AuditLog,
@@ -235,11 +236,18 @@ class AttachmentSerializer(serializers.ModelSerializer):
     uploaded_by = serializers.CharField(source="uploaded_by.username")
     kind_label = serializers.CharField(source="get_kind_display")
     can_delete = serializers.SerializerMethodField()
+    content_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Attachment
-        fields = ["id", "name", "kind", "kind_label", "size", "uploaded_by", "created_at", "can_delete"]
+        fields = ["id", "name", "kind", "kind_label", "size", "uploaded_by", "created_at", "can_delete", "content_url"]
 
     def get_can_delete(self, attachment):
         request = self.context["request"]
         return policy.can_delete_file(request.user, attachment.document, attachment)
+
+    def get_content_url(self, attachment):
+        """A 10-minute link to the bytes, signed for this user (add &download=1 to download)."""
+        user = self.context["request"].user
+        sig = sign_file_link(user, attachment.document_id, attachment.pk)
+        return f"/api/documents/{attachment.document_id}/files/{attachment.pk}/content/?sig={sig}"

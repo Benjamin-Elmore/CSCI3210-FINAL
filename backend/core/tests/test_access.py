@@ -3,6 +3,7 @@ import io
 from datetime import timedelta
 from unittest import mock
 
+from django.test import Client
 from django.utils import timezone
 
 from core.models import AuditLog, Clearance, Document, ReadIn, Role, Team
@@ -40,9 +41,8 @@ class RoleGateTests(DemoWorldTestCase):
         self.assertFalse(entry.allowed)
         self.assertEqual(entry.target_id, "/api/admin/audit/")
 
-    def test_anonymous_gets_403(self):
-        self.client.logout()
-        self.assertEqual(self.client.get("/api/read-ins/").status_code, 403)
+    def test_anonymous_gets_401(self):
+        self.assertEqual(Client().get("/api/read-ins/").status_code, 401)
         self.assertFalse(AuditLog.objects.filter(action="role.denied").exists())
 
 

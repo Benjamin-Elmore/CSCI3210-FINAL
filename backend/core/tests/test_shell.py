@@ -2,11 +2,18 @@ from django.test import TestCase, override_settings
 
 
 class SpaShellTests(TestCase):
-    def test_root_serves_spa_with_csrf_cookie(self):
+    def test_root_serves_spa_and_sets_no_cookie(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, '<div id="root"></div>', html=False)
-        self.assertIn("csrftoken", response.cookies)
+        self.assertEqual(len(response.cookies), 0)
+
+    def test_live_site_sends_page_visits_to_the_frontend(self):
+        with self.settings(FRONTEND_URL="https://pages.example/app/"):
+            response = self.client.get("/documents/42")
+            self.assertEqual(response.status_code, 302)
+            self.assertEqual(response["Location"], "https://pages.example/app/documents/42")
+            self.assertEqual(self.client.get("/api/health/").status_code, 200)
 
     def test_client_routes_serve_spa(self):
         response = self.client.get("/documents/42")

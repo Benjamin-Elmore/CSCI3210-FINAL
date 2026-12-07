@@ -1,5 +1,5 @@
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import override_settings
+from django.test import Client, override_settings
 
 from core import policy
 from core.models import Attachment, AuditLog, Clearance, Document
@@ -102,7 +102,7 @@ class ReadAccessTests(FileTestCase):
         self.assertTrue(response["Content-Disposition"].startswith("inline"))
         self.assertEqual(response["Cache-Control"], "private, no-store")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
-        self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
+        self.assertNotIn("X-Frame-Options", response)  # frame-ancestors decides instead
         self.assertIn("frame-ancestors 'self'", response["Content-Security-Policy"])
         download = self.get("eng_sw", f"{self.base}/content/?download=1")
         self.assertTrue(download["Content-Disposition"].startswith("attachment"))
@@ -116,8 +116,13 @@ class ReadAccessTests(FileTestCase):
         self.assertEqual(inline["Content-Type"], "application/pdf")
         self.assertNotIn("Content-Security-Policy", inline)  # Chrome's PDF viewer can't run under one
         self.assertEqual(inline["X-Content-Type-Options"], "nosniff")
-        self.assertIn("Content-Security-Policy", self.get("eng_sw", url + "?download=1"))
-        self.assertIn("Content-Security-Policy", self.get("eng_sw", f"{self.base}/content/"))
+        self.assertIn("default-src", self.get("eng_sw", url + "?download=1")["Content-Security-Policy"])
+        self.assertIn("default-src", self.get("eng_sw", f"{self.base}/content/")["Content-Security-Policy"])
+
+    @override_settings(CORS_ALLOWED_ORIGINS=["https://pages.example"])
+    def test_frontend_origin_may_frame_previews(self):
+        response = self.get("eng_sw", f"{self.base}/content/")
+        self.assertIn("frame-ancestors 'self' https://pages.example", response["Content-Security-Policy"])
 
     def test_text_files_are_never_served_as_html_or_script(self):
         attachment = self.uploaded("eng_sw", self.doc, "data.json", b'{"a": 1}')
@@ -149,8 +154,36 @@ class ReadAccessTests(FileTestCase):
         self.assertEqual(self.get("eng_sw", url).status_code, 404)
 
     def test_anonymous(self):
-        self.client.logout()
-        self.assertEqual(self.client.get(f"{self.base}/content/").status_code, 403)
+        self.assertEqual(Client().get(f"{self.base}/content/").status_code, 401)
+
+    def link(self, username, attachment_id=None):
+        attachment_id = attachment_id or self.attachment.id
+        data = self.get(username, f"/api/documents/{self.doc.id}/files/{attachment_id}/").json()
+        return data["content_url"]
+
+    def test_signed_link_opens_the_file_without_a_token(self):
+        url = self.link("eng_sw")
+        response = Client().get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(b"".join(response.streaming_content), b"t,temp\n0,27.4\n")
+        self.assertTrue(Client().get(url + "&download=1")["Content-Disposition"].startswith("attachment"))
+        entry = AuditLog.objects.filter(action="file.view").latest("id")
+        self.assertEqual(entry.actor.username, "eng_sw")
+
+    def test_signed_link_is_for_one_file_and_expires(self):
+        other = self.uploaded("eng_sw", self.doc, "other.txt", b"hello")
+        sig = self.link("eng_sw").split("?sig=")[1]
+        other_url = f"/api/documents/{self.doc.id}/files/{other.id}/content/?sig={sig}"
+        self.assertEqual(Client().get(other_url).status_code, 401)
+        self.assertEqual(Client().get(f"{self.base}/content/?sig={sig}x").status_code, 401)
+        with override_settings(FILE_LINK_TTL_SECONDS=-1):
+            self.assertEqual(Client().get(f"{self.base}/content/?sig={sig}").status_code, 401)
+
+    def test_signed_link_stops_working_when_access_does(self):
+        url = self.link("eng_sw")
+        self.users["eng_sw"].clearance = Clearance.L0
+        self.users["eng_sw"].save()
+        self.assertEqual(Client().get(url).status_code, 404)
 
 
 class DeleteTests(FileTestCase):
