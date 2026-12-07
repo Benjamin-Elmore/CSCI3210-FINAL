@@ -1,4 +1,6 @@
-"""Run Compartment locally with only Python installed (no Node needed: the built frontend is committed).
+"""Run Compartment locally. This is the only supported way to run it on your own computer.
+
+Needs only Python 3.12+ (no Node: the built frontend is committed).
 
     python run.py                 set up if needed, rebuild the demo world, serve on http://127.0.0.1:8000
     python run.py --keep-data     keep the existing database (seed only if it is empty)
@@ -6,7 +8,8 @@
     python run.py --open          also open the site in your browser
 
 First run creates .venv and installs backend/requirements.txt; later runs reinstall only when that file changes.
-Uses the same .venv as the npm scripts, so both ways of running work side by side.
+It always runs the local demo: a .env file and any DJANGO_* or deploy settings in the shell are ignored,
+and the site accepts sign-ins from both http://127.0.0.1:<port> and http://localhost:<port>.
 """
 
 import argparse
@@ -54,14 +57,25 @@ def ensure_venv():
     STAMP.write_text(wanted)
 
 
-def local_env():
-    """DEBUG on for localhost, unless a .env file or the shell already decides.
+# Settings for the live site or a .env file; none of them apply to a local run.
+DEPLOY_SETTINGS = (
+    "DATABASE_URL", "MEDIA_ROOT", "SEED_PASSWORD", "CHIEF_PASSWORD", "TEST_LOGINS",
+    "UMAMI_WEBSITE_ID", "UMAMI_SCRIPT_URL", "RENDER_EXTERNAL_HOSTNAME",
+)
+
+
+def local_env(port):
+    """Always the local demo, whatever .env or the shell says, so every tester gets the same working site.
 
     One secret key for the whole run, so the dev server's auto-reload doesn't sign everyone out."""
-    env = dict(os.environ)
-    if not (ROOT / ".env").exists() and "DJANGO_DEBUG" not in env:
-        env["DJANGO_DEBUG"] = "1"
-        env.setdefault("DJANGO_SECRET_KEY", secrets.token_urlsafe(50))
+    env = {k: v for k, v in os.environ.items() if not k.startswith("DJANGO_") and k not in DEPLOY_SETTINGS}
+    env.update(
+        COMPARTMENT_LOCAL="1",  # settings.py skips .env
+        DJANGO_DEBUG="1",
+        DJANGO_SECRET_KEY=secrets.token_urlsafe(50),
+        DJANGO_ALLOWED_HOSTS="127.0.0.1,localhost",
+        DJANGO_CSRF_TRUSTED_ORIGINS=f"http://127.0.0.1:{port},http://localhost:{port}",
+    )
     return env
 
 
@@ -101,7 +115,9 @@ def main():
         fail(f"Port {args.port} is already in use. Stop the other server or pick one: python run.py --port 8080")
 
     ensure_venv()
-    env = local_env()
+    if (ROOT / ".env").exists():
+        print("Note: .env is ignored by run.py (it only applies to a deploy).")
+    env = local_env(args.port)
     manage(["migrate", "--noinput", "-v", "0"], env)
     if args.keep_data:
         # seed refuses to run on a database that already has users, which is what --keep-data wants.
@@ -111,8 +127,7 @@ def main():
 
     url = f"http://127.0.0.1:{args.port}"
     print(f"\nCompartment is running at {url}  (Ctrl+C to stop)")
-    if env.get("DJANGO_DEBUG") == "1":
-        print("Demo logins are in README.md, e.g. officer / Demo-Officer-1\n")
+    print("Open it in a browser on this computer. Demo logins are in README.md, e.g. lead_all / Demo-Lead-3\n")
     if args.open:
         threading.Thread(target=open_when_up, args=(url, args.port), daemon=True).start()
     try:

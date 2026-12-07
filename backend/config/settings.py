@@ -11,7 +11,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BASE_DIR.parent
 FRONTEND_DIST = BASE_DIR / "frontend_dist"
 
-load_dotenv(REPO_ROOT / ".env")
+# run.py sets COMPARTMENT_LOCAL so a local run never picks up deploy settings from .env.
+if os.environ.get("COMPARTMENT_LOCAL") != "1":
+    load_dotenv(REPO_ROOT / ".env")
 
 
 def env_list(name, default=""):

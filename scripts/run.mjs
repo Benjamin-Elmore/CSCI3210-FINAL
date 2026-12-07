@@ -1,6 +1,7 @@
+// Developer tools behind the npm scripts (setup, build, test, check). To run the site, use: python run.py.
 // Cross-platform runner behind the npm scripts: finds the venv Python on Windows or macOS/Linux,
 // so nobody has to activate a virtual environment.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -97,36 +98,6 @@ const commands = {
     console.log('Installing frontend packages ...');
     npm(['ci', '--no-fund', '--no-audit'], { cwd: FRONTEND });
     console.log('\nSetup complete. Next: npm run demo');
-  },
-
-  demo() {
-    requireVenv();
-    if (!existsSync(join(DIST, 'index.html'))) fail('Frontend build missing. Run: npm run build');
-    const env = localEnv();
-    manage(['migrate', '--noinput'], env);
-    manage(['seed', '--reset'], env);
-    console.log('\nCompartment is running at http://127.0.0.1:8000  (Ctrl+C to stop)\n');
-    manage(['runserver', '127.0.0.1:8000'], env);
-  },
-
-  dev() {
-    requireVenv();
-    const env = { ...process.env, ...localEnv() };
-    // dev keeps its data between runs; only a brand-new local database gets the demo world.
-    const freshDb = !existsSync(join(BACKEND, 'db.sqlite3')) && !process.env.DATABASE_URL;
-    manage(['migrate', '--noinput'], env);
-    if (freshDb) manage(['seed'], env);
-    const cli = process.env.npm_execpath;
-    const vite = cli && cli.endsWith('.js')
-      ? spawn(process.execPath, [cli, 'run', 'dev'], { cwd: FRONTEND, stdio: 'inherit' })
-      : spawn('npm', ['run', 'dev'], { cwd: FRONTEND, stdio: 'inherit', shell: IS_WIN });
-    const django = spawn(VENV_PY, ['manage.py', 'runserver', '127.0.0.1:8000'], { cwd: BACKEND, stdio: 'inherit', env });
-    console.log('\nDev servers: app http://127.0.0.1:5173 (API proxied to :8000)\n');
-    const stop = () => { vite.kill(); django.kill(); };
-    process.on('SIGINT', stop);
-    process.on('SIGTERM', stop);
-    vite.on('exit', stop);
-    django.on('exit', stop);
   },
 
   build() {

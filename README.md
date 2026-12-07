@@ -4,18 +4,17 @@ Engineering-documentation library with clearance levels and per-person project r
 
 ## Run locally
 
-Prerequisites: **Node 24+** and **Python 3.12+**. No database server needed (SQLite by default).
+Prerequisite: **Python 3.12+**. Nothing else (no Node, no database server, no `.env`).
 
 ```sh
 git clone https://github.com/Benjamin-Elmore/CSCI3210-FINAL.git
 cd CSCI3210-FINAL
-npm run setup
-npm run demo
+python run.py
 ```
 
-Open http://127.0.0.1:8000. `npm run demo` rebuilds the demo world every time it starts.
+Open **http://127.0.0.1:8000** (or http://localhost:8000) in a browser on the same computer. `run.py` is the only way to run the site locally. The first run creates `.venv` and installs packages; every run rebuilds the demo world. Options: `--keep-data` (keep accounts and edits from last time), `--port 8080`, `--open` (opens the browser for you).
 
-**Python only (no Node):** `python run.py` does the same in one step. It creates `.venv` and installs packages on the first run, rebuilds the demo world, and serves on :8000. Options: `--keep-data`, `--port 8080`, `--open`.
+It always runs the local demo: a `.env` file and any deploy settings in your shell are ignored, so sign-in works the same for every tester.
 
 ### Demo logins (local only)
 
@@ -44,11 +43,13 @@ On the live site they use `SEED_PASSWORD`.
 
 Documents summarise the real code; each one has files: source files from the repositories, bench and team photos from benjaminelmore.dev, the ARC architecture PDF, and a CSV of the bench readings. Sources: [Ars2Fork](https://github.com/Benjamin-Elmore/Ars2Fork) (fork of [AndrewWillis7/Ars2](https://github.com/AndrewWillis7/Ars2)) and [ARC](https://github.com/Benjamin-Elmore/ARC).
 
+### Developer tools (Node 24+)
+
+Only needed to change the frontend or run the checks; not needed to run the site.
+
 | Script | Does |
 |---|---|
 | `npm run setup` | Checks prerequisites, creates `.venv`, installs Python and frontend packages |
-| `npm run demo` | Migrates, reseeds the demo world, and serves the API and built frontend on :8000 |
-| `npm run dev` | Django on :8000 and Vite on :5173 (API proxied) |
 | `npm run build` | Builds the frontend into `backend/frontend_dist/` (committed) |
 | `npm test` | Django tests and the TypeScript type-check |
 | `npm run check` | Lint, tests, production settings check, stale-build check, README-only Markdown check |

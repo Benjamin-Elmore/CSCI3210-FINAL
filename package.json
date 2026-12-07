@@ -8,8 +8,6 @@
   },
   "scripts": {
     "setup": "node scripts/run.mjs setup",
-    "demo": "node scripts/run.mjs demo",
-    "dev": "node scripts/run.mjs dev",
     "build": "node scripts/run.mjs build",
     "test": "node scripts/run.mjs test",
     "check": "node scripts/run.mjs check"
