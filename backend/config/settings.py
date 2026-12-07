@@ -120,12 +120,16 @@ CSRF_COOKIE_SAMESITE = "Lax"
 
 # Which other sites' pages may call the API from the browser (CORS). Only the GitHub Pages frontend, set in
 # render.yaml. Empty locally: run.py serves the frontend from this same origin, which needs no CORS.
-CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS")
+# On Render (RENDER_HOST set) the default is this project's Pages site, so the live split works even if the
+# Blueprint's env vars were not synced; the env var overrides it.
+PAGES_ORIGIN = "https://benjamin-elmore.github.io"
+PAGES_URL = f"{PAGES_ORIGIN}/CSCI3210-FINAL/"
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", PAGES_ORIGIN if RENDER_HOST else "")
 CORS_URLS_REGEX = r"^/api/.*$"
 CORS_ALLOW_CREDENTIALS = False  # no cookies cross-site; the token travels in the Authorization header
 # Where the frontend lives when it isn't served by this app (GitHub Pages). Page visits to the API host
 # are sent there. Empty locally.
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "")
+FRONTEND_URL = os.environ.get("FRONTEND_URL", PAGES_URL if RENDER_HOST else "")
 
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
