@@ -18,7 +18,7 @@ Open **http://127.0.0.1:8000** (or http://localhost:8000) in a browser on the sa
 
 It always runs the local demo: a `.env` file and any deploy settings in your shell are ignored, so sign-in works the same for every tester.
 
-### Demo logins (local only)
+### Demo logins (local and live site)
 
 | Login | Password | Role | Clearance | Read into | Teams |
 |---|---|---|---|---|---|
@@ -30,7 +30,7 @@ It always runs the local demo: a `.env` file and any deploy settings in your she
 | `eng_ee` | `Demo-Eng-1` | Engineer | L1 | ARS, ARC | ARS-EE, ARC-EE |
 | `newhire` | `Demo-New-0` | Engineer | L0 | none | none |
 
-Demo projects: **ARS Arsenal V2** (the Ars2 sensor co-processor firmware) and **ARC** (its ESP-IDF rewrite for Arsenal 3). Each has Software, Electrical and Mechanical teams and four sections; the Integration section is shared by all three teams. Demo passwords only work with `DJANGO_DEBUG=1`.
+Demo projects: **ARS Arsenal V2** (the Ars2 sensor co-processor firmware) and **ARC** (its ESP-IDF rewrite for Arsenal 3). Each has Software, Electrical and Mechanical teams and four sections; the Integration section is shared by all three teams. On the live site every demo password works except `chief`'s.
 
 ### Test logins (for graders and testers)
 
@@ -41,7 +41,7 @@ Hand out these two.
 | `officer` | Security Officer tools: Users, Read-ins (approve, revoke, expiry) | The 7 public (L0) documents | Open Stats or Audit; change a Security Officer's account or read-ins |
 | `lead_all` | Everything a reader sees: all 40 documents at L0 to L3 in both projects | All 40 documents | Open admin pages (Users, Stats, Audit) |
 
-On the live site they use `SEED_PASSWORD`.
+They use the same passwords on the live site.
 
 Documents summarise the real code; each one has files: source files from the repositories, bench and team photos from benjaminelmore.dev, the ARC architecture PDF, and a CSV of the bench readings. Sources: [Ars2Fork](https://github.com/Benjamin-Elmore/Ars2Fork) (fork of [AndrewWillis7/Ars2](https://github.com/AndrewWillis7/Ars2)) and [ARC](https://github.com/Benjamin-Elmore/ARC).
 
@@ -104,10 +104,9 @@ The rule lives only in `backend/core/policy.py`; `Document.objects.visible_to(us
 
 ## Deploy (Render API + GitHub Pages frontend, HTTPS)
 
-**API on Render.** `render.yaml` is a Render Blueprint. In Render: **New → Blueprint**, pick this repository, and fill in two values:
+**API on Render.** `render.yaml` is a Render Blueprint. In Render: **New → Blueprint**, pick this repository, and fill in one value:
 
-- `SEED_PASSWORD`: one strong password for the demo accounts on the live site. The README passwords above only work locally.
-- `CHIEF_PASSWORD`: a different strong password for the private Security Officer account (the only one that sees Stats and Audit), so people given the test logins can't sign in as it.
+- `CHIEF_PASSWORD`: a strong password for `chief`, the private Security Officer account (the only one that sees Stats and Audit). Every other demo account uses its README password on the live site too, so graders can sign in without being sent one; `chief` is the exception, so the public logins can't reach Stats or the audit log.
 
 Render builds with `pip`, runs migrations, seeds the demo world if the database is empty, and serves with gunicorn on `https://<name>.onrender.com`. The site's own host name is picked up from Render, and `DJANGO_SECRET_KEY` is generated. `CORS_ALLOWED_ORIGINS` lets only the Pages site call the API, and `FRONTEND_URL` sends page visits on the Render host to the Pages site. The free plan has no persistent disk: each restart (a deploy, or waking after about 15 idle minutes) starts a fresh demo world, so accounts made on the live site don't last.
 

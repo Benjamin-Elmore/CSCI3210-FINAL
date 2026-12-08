@@ -22,10 +22,8 @@ services:
       # Render's proxy appends the client address to X-Forwarded-For; trust exactly that one hop.
       - key: DJANGO_NUM_PROXIES
         value: "1"
-      # One strong password shared by the demo accounts on the live site (the README ones only work locally).
-      - key: SEED_PASSWORD
-        sync: false
-      # A different password for chief, the private Security Officer (the only one that sees Stats and Audit).
+      # The demo accounts use their README passwords here too, except chief, the private Security Officer
+      # (the only one that sees Stats and Audit), which takes this strong password instead.
       - key: CHIEF_PASSWORD
         sync: false
       # The frontend runs on GitHub Pages (.github/workflows/pages.yml). Only that site may call the API from a

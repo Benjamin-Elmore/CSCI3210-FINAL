@@ -29,7 +29,7 @@ USERS = {
     "newhire": ("Demo-New-0", Role.ENGINEER, Clearance.L0, [], []),
 }
 
-# Demo passwords only work while DEBUG is on (login refuses them otherwise).
+# Demo passwords work locally and on the live site, except chief's on the live site (it uses CHIEF_PASSWORD).
 DEMO_PASSWORDS = {password for password, *_ in USERS.values()}
 
 # (user, project, requested by): open requests for the Security Officer to act on.

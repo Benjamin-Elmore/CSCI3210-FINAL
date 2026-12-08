@@ -120,22 +120,23 @@ class SeedTests(TestCase):
 
 @override_settings(DEBUG=False)
 class SeedProductionTests(TestCase):
-    def test_refuses_reset_and_demo_passwords_without_debug(self):
+    def test_refuses_reset_without_debug(self):
         with self.assertRaises(CommandError):
             call_command("seed", reset=True)
-        with self.assertRaises(CommandError):
-            call_command("seed")  # no SEED_PASSWORD
 
-    def test_chief_needs_its_own_password(self):
-        strong = "Correct-Horse-Battery-77"
-        with patch.dict(os.environ, {"SEED_PASSWORD": strong}, clear=False):
+    def test_readme_passwords_except_chief(self):
+        with patch.dict(os.environ, {}, clear=False):
             os.environ.pop("CHIEF_PASSWORD", None)
             with self.assertRaises(CommandError):
-                call_command("seed", stdout=StringIO())
-            with patch.dict(os.environ, {"CHIEF_PASSWORD": strong}):
+                call_command("seed", stdout=StringIO())  # no CHIEF_PASSWORD
+            with patch.dict(os.environ, {"CHIEF_PASSWORD": "Demo-Chief-1"}):
                 with self.assertRaises(CommandError):
-                    call_command("seed", stdout=StringIO())  # same as SEED_PASSWORD
+                    call_command("seed", stdout=StringIO())  # chief's README password
             with patch.dict(os.environ, {"CHIEF_PASSWORD": "Another-Strong-Pass-91"}):
                 call_command("seed", stdout=StringIO())
-        self.assertTrue(User.objects.get(username="chief").check_password("Another-Strong-Pass-91"))
-        self.assertTrue(User.objects.get(username="officer").check_password(strong))
+        chief = User.objects.get(username="chief")
+        self.assertTrue(chief.check_password("Another-Strong-Pass-91"))
+        self.assertFalse(chief.check_password("Demo-Chief-1"))
+        for name, (password, *_) in demo.USERS.items():
+            if name != "chief":
+                self.assertTrue(User.objects.get(username=name).check_password(password), name)

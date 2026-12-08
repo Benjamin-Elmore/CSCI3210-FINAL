@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.contrib.auth import authenticate
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, throttle_classes
@@ -7,7 +6,6 @@ from rest_framework.response import Response
 from rest_framework.throttling import SimpleRateThrottle
 
 from core.authentication import issue_token, revoke_token
-from core.demo import DEMO_PASSWORDS
 from core.models import AuditLog
 from core.serializers import LoginSerializer, MeSerializer, RegisterSerializer
 
@@ -58,7 +56,7 @@ def login_view(request):
     username = serializer.validated_data["username"]
     password = serializer.validated_data["password"]
     user = authenticate(request._request, username=username, password=password)
-    if user is None or (not settings.DEBUG and password in DEMO_PASSWORDS):
+    if user is None:
         AuditLog.record(None, "auth.login", allowed=False, request=request)
         return Response({"detail": INVALID_LOGIN}, status=status.HTTP_400_BAD_REQUEST)
     AuditLog.record(user, "auth.login", target=user, request=request)

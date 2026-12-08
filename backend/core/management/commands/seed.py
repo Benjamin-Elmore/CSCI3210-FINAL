@@ -48,21 +48,15 @@ class Command(BaseCommand):
         )
 
     def passwords(self):
+        # The README's demo passwords, on the live site too, so graders can sign in without being sent one.
+        passwords = {name: spec[0] for name, spec in demo.USERS.items()}
         if settings.DEBUG:
-            return {name: spec[0] for name, spec in demo.USERS.items()}
-        # Production: one strong shared password from the environment, never the published demo ones.
-        password = os.environ.get("SEED_PASSWORD", "")
-        if not password or password in demo.DEMO_PASSWORDS:
-            raise CommandError("Set SEED_PASSWORD (not a demo password) to seed with DJANGO_DEBUG off.")
-        try:
-            validate_password(password)
-        except ValidationError as exc:
-            raise CommandError(" ".join(exc.messages)) from exc
-        passwords = {name: password for name in demo.USERS}
-        # chief, the private officer, gets its own password so the shared test logins can't sign in as it.
+            return passwords
+        # Production: chief, the private officer (the only one that sees Stats and Audit), is the exception.
+        # Its README password is not accepted; it takes a strong one from the environment.
         chief = os.environ.get("CHIEF_PASSWORD", "")
-        if not chief or chief in demo.DEMO_PASSWORDS or chief == password:
-            raise CommandError("Set CHIEF_PASSWORD (not a demo password or SEED_PASSWORD) when DJANGO_DEBUG is off.")
+        if not chief or chief in demo.DEMO_PASSWORDS:
+            raise CommandError("Set CHIEF_PASSWORD (not a demo password) when DJANGO_DEBUG is off.")
         try:
             validate_password(chief)
         except ValidationError as exc:

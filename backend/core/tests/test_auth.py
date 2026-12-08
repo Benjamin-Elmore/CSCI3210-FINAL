@@ -137,12 +137,9 @@ class LoginLogoutTests(AuthTestCase):
         self.assertEqual(bodies, [{"detail": "Invalid username or password."}] * 3)
         self.assertEqual(AuditLog.objects.filter(action="auth.login", allowed=False).count(), 3)
 
-    def test_demo_passwords_only_work_with_debug_on(self):
+    def test_demo_passwords_work_on_the_live_site(self):
         User.objects.create_user("demo", password="Demo-Eng-2")
         with override_settings(DEBUG=False):
-            response = self.post("/api/auth/login/", {"username": "demo", "password": "Demo-Eng-2"})
-            self.assertEqual(response.status_code, 400)
-        with override_settings(DEBUG=True):
             response = self.post("/api/auth/login/", {"username": "demo", "password": "Demo-Eng-2"})
             self.assertEqual(response.status_code, 200)
 
