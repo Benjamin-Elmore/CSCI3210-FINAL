@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter, HashRouter } from 'react-router';
 import App from './App';
 import { AuthProvider } from './auth';
 import { ToastProvider } from './components/Toast';
@@ -8,15 +8,19 @@ import { ToastProvider } from './components/Toast';
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
+// GitHub Pages (VITE_BASE_PATH set) can only serve real files, so a reload of /CSCI3210-FINAL/documents/12
+// would come back as a 404 and log a console error. There the route lives after the '#'
+// (/CSCI3210-FINAL/#/documents/12), and Pages always serves index.html. Locally Django serves every route.
+const app = (
+  <AuthProvider>
+    <ToastProvider>
+      <App />
+    </ToastProvider>
+  </AuthProvider>
+);
+
 createRoot(root).render(
   <StrictMode>
-    {/* On GitHub Pages the app lives under /CSCI3210-FINAL/; locally it is at the site root. */}
-    <BrowserRouter basename={import.meta.env.VITE_BASE_PATH ?? '/'}>
-      <AuthProvider>
-        <ToastProvider>
-          <App />
-        </ToastProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    {import.meta.env.VITE_BASE_PATH ? <HashRouter>{app}</HashRouter> : <BrowserRouter>{app}</BrowserRouter>}
   </StrictMode>,
 );

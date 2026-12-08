@@ -12,7 +12,8 @@ class SpaShellTests(TestCase):
         with self.settings(FRONTEND_URL="https://pages.example/app/"):
             response = self.client.get("/documents/42")
             self.assertEqual(response.status_code, 302)
-            self.assertEqual(response["Location"], "https://pages.example/app/documents/42")
+            self.assertEqual(response["Location"], "https://pages.example/app/#/documents/42")
+            self.assertEqual(self.client.get("/")["Location"], "https://pages.example/app/")
             self.assertEqual(self.client.get("/api/health/").status_code, 200)
 
     def test_client_routes_serve_spa(self):

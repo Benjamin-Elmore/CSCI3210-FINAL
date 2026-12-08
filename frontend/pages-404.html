@@ -1,0 +1,20 @@
+<!doctype html>
+<!-- GitHub Pages 404 page. The Pages build routes after the '#', so an old-style link such as
+     /CSCI3210-FINAL/documents/12 is sent to /CSCI3210-FINAL/#/documents/12. The workflow fills in BASE_PATH. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Compartment</title>
+  <script>
+    (function () {
+      var base = 'BASE_PATH';
+      var path = location.pathname;
+      var route = path.indexOf(base) === 0 ? path.slice(base.length) : '';
+      location.replace(base + '#/' + route + location.search);
+    })();
+  </script>
+</head>
+<body>
+  <p><a href="BASE_PATH">Compartment</a></p>
+</body>
+</html>

@@ -21,7 +21,10 @@ def api_not_found(request):
 def spa(request):
     if settings.FRONTEND_URL:
         # Live site: the frontend is on GitHub Pages, so a page visit to the API host goes there instead.
-        return HttpResponseRedirect(settings.FRONTEND_URL.rstrip("/") + "/" + request.path.lstrip("/"))
+        # The Pages build routes after the '#', so /documents/42 becomes <FRONTEND_URL>#/documents/42.
+        target = settings.FRONTEND_URL.rstrip("/") + "/"
+        route = request.get_full_path().lstrip("/")
+        return HttpResponseRedirect(target + ("#/" + route if route else ""))
     index = settings.FRONTEND_DIST / "index.html"
     if not index.exists():
         return HttpResponse(
