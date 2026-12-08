@@ -1,4 +1,8 @@
+import atexit
 import os
+import shutil
+import sys
+import tempfile
 from pathlib import Path
 
 import dj_database_url
@@ -97,6 +101,11 @@ WHITENOISE_IMMUTABLE_FILE_TEST = r"^assets/.+-[A-Za-z0-9_-]{8,}\.\w+$"
 # Uploaded document files. Never served from a public URL: core.file_views streams each one
 # only after the access policy allows it. Production should point this at a persistent disk.
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+if sys.argv[1:2] == ["test"]:
+    # manage.py test: files go to a throwaway folder. The seed tests run `seed --reset`, which empties
+    # MEDIA_ROOT/attachments, and must not delete the files of a local demo running at the same time.
+    MEDIA_ROOT = Path(tempfile.mkdtemp(prefix="compartment-test-media-"))
+    atexit.register(shutil.rmtree, MEDIA_ROOT, ignore_errors=True)
 ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024
 
 REST_FRAMEWORK = {
